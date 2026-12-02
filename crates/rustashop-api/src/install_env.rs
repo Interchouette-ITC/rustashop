@@ -184,8 +184,14 @@ async fn probe_database_url_inner(url: &str) -> Result<(), String> {
         .connect(url)
         .await
         .map_err(|error| error.to_string())?;
+    probe_select_one(&pool).await
+}
+
+/// Run `SELECT 1` on an open pool (split out so closed-pool tests cover the error path).
+#[cfg(feature = "persist-sqlx")]
+async fn probe_select_one(pool: &sqlx::PgPool) -> Result<(), String> {
     sqlx::query("SELECT 1")
-        .execute(&pool)
+        .execute(pool)
         .await
         .map_err(|error| error.to_string())?;
     Ok(())
@@ -463,6 +469,11 @@ mod tests {
         assert!(validate_database_url(&url).is_ok());
         assert!(validate_database_url("").is_err());
         assert!(validate_database_url("mysql://x").is_err());
+        let missing_at = validate_database_url("postgres://nodb").expect_err("at");
+        assert!(matches!(
+            missing_at,
+            InstallEnvError::InvalidDatabaseUrl(message) if message.contains("userinfo")
+        ));
         assert!(
             compose_database_url(&DatabaseConnectionParams {
                 host: String::new(),
@@ -473,6 +484,64 @@ mod tests {
             })
             .is_err()
         );
+        let port_err = compose_database_url(&DatabaseConnectionParams {
+            host: "127.0.0.1".into(),
+            port: 0,
+            user: "u".into(),
+            password: String::new(),
+            database: "d".into(),
+        })
+        .expect_err("port");
+        assert!(matches!(
+            port_err,
+            InstallEnvError::InvalidDatabaseUrl(message) if message.contains("port")
+        ));
+        let user_err = compose_database_url(&DatabaseConnectionParams {
+            host: "127.0.0.1".into(),
+            port: 5432,
+            user: String::new(),
+            password: String::new(),
+            database: "d".into(),
+        })
+        .expect_err("user");
+        assert!(matches!(
+            user_err,
+            InstallEnvError::InvalidDatabaseUrl(message) if message.contains("user")
+        ));
+        let db_err = compose_database_url(&DatabaseConnectionParams {
+            host: "127.0.0.1".into(),
+            port: 5432,
+            user: "u".into(),
+            password: String::new(),
+            database: String::new(),
+        })
+        .expect_err("database");
+        assert!(matches!(
+            db_err,
+            InstallEnvError::InvalidDatabaseUrl(message) if message.contains("database")
+        ));
+    }
+
+    #[cfg(feature = "persist-sqlx")]
+    #[tokio::test]
+    async fn probe_select_one_fails_on_closed_pool() {
+        use std::time::Duration;
+
+        use sqlx::postgres::PgPoolOptions;
+
+        let Ok(url) = std::env::var("DATABASE_URL") else {
+            eprintln!("skip: DATABASE_URL is not set");
+            return;
+        };
+        let pool = PgPoolOptions::new()
+            .max_connections(1)
+            .acquire_timeout(Duration::from_secs(5))
+            .connect(&url)
+            .await
+            .expect("connect");
+        pool.close().await;
+        let err = probe_select_one(&pool).await.expect_err("closed");
+        assert_ne!(err, "");
     }
 
     #[test]

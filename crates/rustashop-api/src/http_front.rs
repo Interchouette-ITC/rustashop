@@ -1359,6 +1359,47 @@ mod tests {
     }
 
     #[actix_web::test]
+    async fn install_check_db_via_serenade_kernel() {
+        use std::fs;
+
+        use crate::install_fs::install_dist_index;
+
+        let dir = std::env::temp_dir().join(format!(
+            "rustashop-http-check-db-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).expect("tmpdir");
+        let index = install_dist_index(&dir);
+        fs::create_dir_all(index.parent().expect("parent")).expect("mkdir");
+        fs::write(&index, "<!doctype html>").expect("write");
+
+        let kernel = web::Data::new(commerce_http_kernel(CommerceFrontConfig {
+            install_root: Some(dir.clone()),
+            ..CommerceFrontConfig::test_default()
+        }));
+        let app = actix_test::init_service(
+            App::new()
+                .app_data(kernel)
+                .configure(|cfg| configure_serenade_front(cfg, DEFAULT_ADMIN_API_PREFIX)),
+        )
+        .await;
+        let req = actix_test::TestRequest::post()
+            .uri("/install/api/check-db")
+            .set_json(serde_json::json!({ "database_url": "mysql://x" }))
+            .to_request();
+        let resp = actix_test::call_service(&app, req).await;
+        assert_eq!(resp.status(), 400);
+        let body: serde_json::Value = actix_test::read_body_json(resp).await;
+        assert_eq!(body["success"], false);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[actix_web::test]
     async fn admin_and_install_helpers_cover_edge_arms() {
         let auth = AdminAuthConfig::from_token("tok");
         assert_eq!(

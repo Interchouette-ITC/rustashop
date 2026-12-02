@@ -210,28 +210,34 @@ pub fn install_complete_response(root: Option<&Path>, body: &[u8]) -> Response {
                 ),
             },
         ),
-        Err(InstallEnvError::WipeRequired) => json_response(
+        Err(error) => install_write_error_response(error),
+    }
+}
+
+fn install_write_error_response(error: InstallEnvError) -> Response {
+    match error {
+        InstallEnvError::WipeRequired => json_response(
             409,
             &serde_json::json!({
                 "error": "wipe_required",
                 "message": "I understand this will wipe my shop files and database."
             }),
         ),
-        Err(InstallEnvError::InvalidPrefix(message)) => json_response(
+        InstallEnvError::InvalidPrefix(message) => json_response(
             400,
             &serde_json::json!({
                 "error": "invalid_admin_folder",
                 "message": message
             }),
         ),
-        Err(InstallEnvError::InvalidDatabaseUrl(message)) => json_response(
+        InstallEnvError::InvalidDatabaseUrl(message) => json_response(
             400,
             &serde_json::json!({
                 "error": "invalid_database_url",
                 "message": message
             }),
         ),
-        Err(InstallEnvError::Io(_)) => Response::new(500),
+        InstallEnvError::Io(_) => Response::new(500),
     }
 }
 
@@ -519,6 +525,56 @@ mod tests {
         let unreachable_body: serde_json::Value =
             serde_json::from_slice(unreachable.body()).expect("json");
         assert_eq!(unreachable_body["success"], false);
+
+        let bad_fields = install_check_db_response(
+            Some(&dir),
+            br#"{"db_host":"127.0.0.1","db_port":0,"db_user":"u","db_name":"d"}"#,
+        )
+        .await;
+        assert_eq!(bad_fields.status(), 400);
+        let bad_fields_body: serde_json::Value =
+            serde_json::from_slice(bad_fields.body()).expect("json");
+        assert_eq!(bad_fields_body["success"], false);
+        assert!(
+            bad_fields_body["message"]
+                .as_str()
+                .unwrap_or("")
+                .contains("port"),
+            "message={}",
+            bad_fields_body["message"]
+        );
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn write_error_response_maps_invalid_database_url() {
+        let resp = install_write_error_response(InstallEnvError::InvalidDatabaseUrl(
+            "port must be non-zero".into(),
+        ));
+        assert_eq!(resp.status(), 400);
+        let body: serde_json::Value = serde_json::from_slice(resp.body()).expect("json");
+        assert_eq!(body["error"], "invalid_database_url");
+        assert_eq!(body["message"], "port must be non-zero");
+    }
+
+    #[test]
+    fn complete_rejects_compose_field_errors() {
+        let dir = tempfile_dir("complete-compose-bad");
+        let index = install_dist_index(&dir);
+        fs::create_dir_all(index.parent().expect("parent")).expect("mkdir");
+        fs::write(&index, "<!doctype html>").expect("write");
+        let resp = install_complete_response(
+            Some(&dir),
+            br#"{"wipe_confirmed":true,"db_host":"127.0.0.1","db_user":"","db_name":"d"}"#,
+        );
+        assert_eq!(resp.status(), 400);
+        let body: serde_json::Value = serde_json::from_slice(resp.body()).expect("json");
+        assert_eq!(body["error"], "invalid_database_url");
+        assert!(
+            body["message"].as_str().unwrap_or("").contains("user"),
+            "message={}",
+            body["message"]
+        );
         let _ = fs::remove_dir_all(&dir);
     }
 
@@ -529,33 +585,21 @@ mod tests {
             let _guard = crate::install_env::INSTALL_PROCESS_ENV_LOCK
                 .lock()
                 .expect("lock");
-            let Ok(url) = std::env::var("DATABASE_URL") else {
-                eprintln!("skip: DATABASE_URL is not set");
-                return;
-            };
-            url
+            std::env::var("DATABASE_URL").expect("DATABASE_URL must be set for check-db probe test")
         };
         let dir = tempfile_dir("check-db-ok");
         let index = install_dist_index(&dir);
         fs::create_dir_all(index.parent().expect("parent")).expect("mkdir");
         fs::write(&index, "<!doctype html>").expect("write");
         let body = serde_json::to_vec(&serde_json::json!({ "database_url": url })).unwrap();
-        let mut last_message = String::new();
-        let mut ok = false;
-        for attempt in 0..8 {
-            let resp = install_check_db_response(Some(&dir), &body).await;
-            assert_eq!(resp.status(), 200);
-            let parsed: serde_json::Value = serde_json::from_slice(resp.body()).expect("json");
-            if parsed["success"] == true {
-                ok = true;
-                break;
-            }
-            last_message = parsed["message"].as_str().unwrap_or("").to_owned();
-            if attempt + 1 < 8 {
-                tokio::time::sleep(std::time::Duration::from_millis(250)).await;
-            }
-        }
-        assert!(ok, "check-db probe failed after retries: {last_message}");
+        let resp = install_check_db_response(Some(&dir), &body).await;
+        assert_eq!(resp.status(), 200);
+        let parsed: serde_json::Value = serde_json::from_slice(resp.body()).expect("json");
+        assert_eq!(
+            parsed["success"], true,
+            "check-db probe failed: {}",
+            parsed["message"]
+        );
         let _ = fs::remove_dir_all(&dir);
     }
 
