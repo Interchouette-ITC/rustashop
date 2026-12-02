@@ -1,8 +1,9 @@
 [package]
 name = "rustashop-fuzz"
-version = "0.0.0"
+version = "0.1.0"
 publish = false
 edition = "2024"
+license = "OSL-3.0"
 
 [package.metadata]
 cargo-fuzz = true
