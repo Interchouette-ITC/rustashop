@@ -35,12 +35,12 @@ describe('useInstallFlow', () => {
     expect(flow.wipeRequired.value).toBe(false);
   });
 
-  it('blocks complete when wipe is required and not confirmed', async () => {
+  it('blocks confirm until database check succeeds', async () => {
     vi.stubGlobal(
       'fetch',
       vi.fn().mockResolvedValue({
         ok: true,
-        json: async () => ({ available: true, wipe_required: true }),
+        json: async () => ({ available: true, wipe_required: false }),
       }),
     );
 
@@ -48,12 +48,13 @@ describe('useInstallFlow', () => {
     await Promise.resolve();
     await Promise.resolve();
 
-    await flow.complete();
-    expect(flow.error.value).toContain('wipe');
-    expect(fetch).toHaveBeenCalledTimes(1);
+    flow.goDatabase();
+    flow.goConfirm();
+    expect(flow.step.value).toBe(1);
+    expect(flow.error.value).toContain('database');
   });
 
-  it('posts complete and advances to success step', async () => {
+  it('checks database and advances through confirm to done', async () => {
     const fetchMock = vi
       .fn()
       .mockResolvedValueOnce({
@@ -62,9 +63,14 @@ describe('useInstallFlow', () => {
       })
       .mockResolvedValueOnce({
         ok: true,
+        json: async () => ({ success: true, message: 'Database connection ok' }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
         json: async () => ({
           admin_prefix: 'admin',
           admin_token: 'tok',
+          database_url: 'postgres://rustashop:rustashop@127.0.0.1:5432/rustashop',
           env_path: '.env',
           next_step: 'mv install install.off',
         }),
@@ -75,16 +81,50 @@ describe('useInstallFlow', () => {
     await Promise.resolve();
     await Promise.resolve();
 
-    flow.goConfirm();
+    flow.goDatabase();
     expect(flow.step.value).toBe(1);
 
-    await flow.complete();
+    await flow.checkDb();
+    expect(flow.dbReady.value).toBe(true);
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/install/api/check-db',
+      expect.objectContaining({ method: 'POST' }),
+    );
+
+    flow.goConfirm();
     expect(flow.step.value).toBe(2);
+
+    await flow.complete();
+    expect(flow.step.value).toBe(3);
     expect(flow.result.value.admin_prefix).toBe('admin');
+    expect(flow.result.value.database_url).toContain('postgres://');
     expect(fetchMock).toHaveBeenCalledWith(
       '/install/api/complete',
       expect.objectContaining({ method: 'POST' }),
     );
+  });
+
+  it('blocks complete when wipe is required and not confirmed', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ available: true, wipe_required: true }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ success: true, message: 'ok' }),
+      });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const flow = useInstallFlow();
+    await Promise.resolve();
+    await Promise.resolve();
+
+    await flow.checkDb();
+    await flow.complete();
+    expect(flow.error.value).toContain('wipe');
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
   it('records loadStatus fetch failures', async () => {
@@ -101,12 +141,20 @@ describe('useInstallFlow', () => {
     expect(flow.status.value).toBeNull();
   });
 
-  it('surfaces complete HTTP and network errors', async () => {
+  it('surfaces check-db and complete errors', async () => {
     const fetchMock = vi
       .fn()
       .mockResolvedValueOnce({
         ok: true,
         json: async () => ({ available: true, wipe_required: false }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ success: false, message: 'refused' }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ success: true, message: 'ok' }),
       })
       .mockResolvedValueOnce({
         ok: false,
@@ -119,6 +167,13 @@ describe('useInstallFlow', () => {
     const flow = useInstallFlow();
     await Promise.resolve();
     await Promise.resolve();
+
+    await flow.checkDb();
+    expect(flow.dbReady.value).toBe(false);
+    expect(flow.error.value).toBe('refused');
+
+    await flow.checkDb();
+    expect(flow.dbReady.value).toBe(true);
 
     await flow.complete();
     expect(flow.error.value).toBe('wipe required');

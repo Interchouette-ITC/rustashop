@@ -55,7 +55,9 @@ pub use http_front::{
     CommerceFrontConfig, commerce_http_kernel, configure_serenade_front, serenade_dispatch,
 };
 pub use install_env::{
-    InstallEnvError, InstallWriteOptions, InstallWriteResult, run_install_write,
+    DATABASE_URL_ENV, DatabaseConnectionParams, InstallEnvError, InstallWriteOptions,
+    InstallWriteResult, compose_database_url, probe_database_url, run_install_write,
+    validate_database_url,
 };
 pub use install_fs::{
     INSTALL_DIR_NAME, INSTALL_OFF_DIR_NAME, ROOT_ENV, install_artefacts_present, shop_root,

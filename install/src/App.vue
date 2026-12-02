@@ -1,5 +1,9 @@
 <script setup>
 import { useInstallFlow } from './composables/useInstallFlow.js';
+import WelcomeStep from './steps/WelcomeStep.vue';
+import DatabaseStep from './steps/DatabaseStep.vue';
+import ConfirmStep from './steps/ConfirmStep.vue';
+import DoneStep from './steps/DoneStep.vue';
 
 const {
   step,
@@ -8,8 +12,13 @@ const {
   wipeConfirmed,
   result,
   busy,
+  db,
+  dbCheck,
   wipeRequired,
+  goDatabase,
+  goWelcome,
   goConfirm,
+  checkDb,
   complete,
 } = useInstallFlow();
 </script>
@@ -17,34 +26,36 @@ const {
 <template>
   <main class="wrap">
     <Transition name="fade" mode="out-in">
-      <section v-if="step === 0" key="welcome" class="card">
-        <h1>rustashop install</h1>
-        <p>Creates an opaque admin API path and bearer token in <code>.env</code>.</p>
-        <p v-if="status">Wipe required: <strong>{{ wipeRequired ? 'yes' : 'no' }}</strong></p>
-        <button type="button" @click="goConfirm">Continue</button>
-      </section>
-
-      <section v-else-if="step === 1" key="confirm" class="card">
-        <h1>Write secrets</h1>
-        <label v-if="wipeRequired" class="check">
-          <input v-model="wipeConfirmed" type="checkbox" />
-          I understand this will wipe my shop files and database.
-        </label>
-        <p v-if="!wipeRequired" class="muted">First-time install: no wipe confirmation needed.</p>
-        <p v-if="error" class="err">{{ error }}</p>
-        <button type="button" :disabled="busy" @click="complete">
-          {{ busy ? 'Working…' : 'Finish install' }}
-        </button>
-      </section>
-
-      <section v-else key="done" class="card">
-        <h1>Done</h1>
-        <p>Save these values:</p>
-        <pre>{{ result?.admin_prefix }}</pre>
-        <pre>{{ result?.admin_token }}</pre>
-        <p class="next">{{ result?.next_step }}</p>
-        <p class="muted">Only supported disable: <code>mv install install.off</code></p>
-      </section>
+      <WelcomeStep
+        v-if="step === 0"
+        key="welcome"
+        :wipe-required="wipeRequired"
+        :status-loaded="!!status"
+        @next="goDatabase"
+      />
+      <DatabaseStep
+        v-else-if="step === 1"
+        key="database"
+        :db="db"
+        :db-check="dbCheck"
+        :busy="busy"
+        :error="error"
+        @back="goWelcome"
+        @check="checkDb"
+        @next="goConfirm"
+      />
+      <ConfirmStep
+        v-else-if="step === 2"
+        key="confirm"
+        :wipe-required="wipeRequired"
+        :wipe-confirmed="wipeConfirmed"
+        :busy="busy"
+        :error="error"
+        @update:wipe-confirmed="wipeConfirmed = $event"
+        @back="goDatabase"
+        @finish="complete"
+      />
+      <DoneStep v-else key="done" :result="result" />
     </Transition>
   </main>
 </template>
