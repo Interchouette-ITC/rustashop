@@ -529,10 +529,8 @@ mod tests {
 
         use sqlx::postgres::PgPoolOptions;
 
-        let Ok(url) = std::env::var("DATABASE_URL") else {
-            eprintln!("skip: DATABASE_URL is not set");
-            return;
-        };
+        let url = std::env::var("DATABASE_URL")
+            .expect("DATABASE_URL must be set for probe_select_one closed-pool test");
         let pool = PgPoolOptions::new()
             .max_connections(1)
             .acquire_timeout(Duration::from_secs(5))
