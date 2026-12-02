@@ -31,7 +31,7 @@ fn append_scss(css: &mut String, label: &str, scss_path: &Path) {
     let scss = std::fs::read_to_string(scss_path).unwrap_or_else(|err| {
         panic!("read {}: {err}", scss_path.display());
     });
-    let result = rangular_css::compile_scss(&scss);
+    let result = rangular::css::compile_scss(&scss);
     assert!(result.ok(), "{label}.scss: {:?}", result.issues);
     let _ = write!(css, "\n/* --- {label} --- */\n");
     css.push_str(&result.css);

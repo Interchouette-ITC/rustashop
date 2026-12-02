@@ -28,7 +28,7 @@ license = "OSL-3.0"
 version = "0.1.0"
 authors = ["Interchouette"]
 repository = "https://github.com/Interchouette-ITC/rustashop"
-rust-version = "1.99.0"
+rust-version = "1.100.0"
 
 [workspace.dependencies]
 rustashop = { path = "crates/rustashop", version = "0.1.0" }
@@ -97,7 +97,7 @@ tokio-tungstenite = { version = "0.30.0", default-features = false, features = [
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter", "ansi"] }
 utoipa = { version = "6", features = ["actix_extras"] }
-rstest = "0.28"
+rstest = "0.29"
 mockall = "0.15"
 insta = { version = "1", features = ["json"] }
 wiremock = "0.6"

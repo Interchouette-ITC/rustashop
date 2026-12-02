@@ -1,6 +1,6 @@
 //! Checkout email field checks via rangular Host validators (#22 surface).
 
-use rangular_host::{Regex, first_error, min_length, pattern, required};
+use rangular::host::{Regex, first_error, min_length, pattern, required};
 
 /// Compiled once; reused for each email check.
 fn email_pattern() -> &'static Regex {
