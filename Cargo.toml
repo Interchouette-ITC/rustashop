@@ -15,7 +15,9 @@ members = [
 ]
 exclude = [
     "shops/leptos-rangular",
+    "admin/leptos-rangular",
     "templates/shop/default",
+    "templates/admin/default",
     "extensions/fixtures/pricing-adjust",
     "extensions/fixtures/wasmer-quote-rust",
     "fuzz",
