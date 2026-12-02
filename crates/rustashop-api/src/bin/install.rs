@@ -32,12 +32,11 @@ fn main() {
                     eprintln!("--db-port requires a value");
                     std::process::exit(2);
                 };
-                match raw.parse::<u16>() {
-                    Ok(port) => db_port = Some(port),
-                    Err(_) => {
-                        eprintln!("invalid --db-port: {raw}");
-                        std::process::exit(2);
-                    }
+                if let Ok(port) = raw.parse::<u16>() {
+                    db_port = Some(port);
+                } else {
+                    eprintln!("invalid --db-port: {raw}");
+                    std::process::exit(2);
                 }
             }
             "--db-user" => {

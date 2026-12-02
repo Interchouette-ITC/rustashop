@@ -162,7 +162,14 @@ pub fn validate_database_url(raw: &str) -> Result<String, InstallEnvError> {
 /// Returns a human-readable connection failure message. Without `persist-sqlx`, always errs.
 pub async fn probe_database_url(url: &str) -> Result<(), String> {
     let url = validate_database_url(url).map_err(|error| error.to_string())?;
-    probe_database_url_inner(&url).await
+    #[cfg(feature = "persist-sqlx")]
+    {
+        probe_database_url_inner(&url).await
+    }
+    #[cfg(not(feature = "persist-sqlx"))]
+    {
+        probe_database_url_inner(&url)
+    }
 }
 
 #[cfg(feature = "persist-sqlx")]
@@ -185,7 +192,7 @@ async fn probe_database_url_inner(url: &str) -> Result<(), String> {
 }
 
 #[cfg(not(feature = "persist-sqlx"))]
-async fn probe_database_url_inner(_url: &str) -> Result<(), String> {
+fn probe_database_url_inner(_url: &str) -> Result<(), String> {
     Err("database probe requires the persist-sqlx feature".into())
 }
 

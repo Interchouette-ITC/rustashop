@@ -522,23 +522,66 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
     }
 
+    #[cfg(feature = "persist-sqlx")]
     #[tokio::test]
     async fn check_db_ok_when_database_url_env_set() {
-        let Ok(url) = std::env::var("DATABASE_URL") else {
-            eprintln!("skip: DATABASE_URL is not set");
-            return;
+        let url = {
+            let _guard = crate::install_env::INSTALL_PROCESS_ENV_LOCK
+                .lock()
+                .expect("lock");
+            let Ok(url) = std::env::var("DATABASE_URL") else {
+                eprintln!("skip: DATABASE_URL is not set");
+                return;
+            };
+            url
         };
         let dir = tempfile_dir("check-db-ok");
         let index = install_dist_index(&dir);
         fs::create_dir_all(index.parent().expect("parent")).expect("mkdir");
         fs::write(&index, "<!doctype html>").expect("write");
-        let body = serde_json::json!({ "database_url": url });
-        let resp =
-            install_check_db_response(Some(&dir), serde_json::to_vec(&body).unwrap().as_slice())
-                .await;
+        let body = serde_json::to_vec(&serde_json::json!({ "database_url": url })).unwrap();
+        let mut last_message = String::new();
+        let mut ok = false;
+        for attempt in 0..8 {
+            let resp = install_check_db_response(Some(&dir), &body).await;
+            assert_eq!(resp.status(), 200);
+            let parsed: serde_json::Value = serde_json::from_slice(resp.body()).expect("json");
+            if parsed["success"] == true {
+                ok = true;
+                break;
+            }
+            last_message = parsed["message"].as_str().unwrap_or("").to_owned();
+            if attempt + 1 < 8 {
+                tokio::time::sleep(std::time::Duration::from_millis(250)).await;
+            }
+        }
+        assert!(ok, "check-db probe failed after retries: {last_message}");
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[cfg(not(feature = "persist-sqlx"))]
+    #[tokio::test]
+    async fn check_db_reports_missing_sqlx_feature() {
+        let dir = tempfile_dir("check-db-no-sqlx");
+        let index = install_dist_index(&dir);
+        fs::create_dir_all(index.parent().expect("parent")).expect("mkdir");
+        fs::write(&index, "<!doctype html>").expect("write");
+        let resp = install_check_db_response(
+            Some(&dir),
+            br#"{"database_url":"postgres://rustashop:rustashop@127.0.0.1:5432/rustashop"}"#,
+        )
+        .await;
         assert_eq!(resp.status(), 200);
         let parsed: serde_json::Value = serde_json::from_slice(resp.body()).expect("json");
-        assert_eq!(parsed["success"], true);
+        assert_eq!(parsed["success"], false);
+        assert!(
+            parsed["message"]
+                .as_str()
+                .unwrap_or("")
+                .contains("persist-sqlx"),
+            "message={}",
+            parsed["message"]
+        );
         let _ = fs::remove_dir_all(&dir);
     }
 
