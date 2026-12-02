@@ -1,6 +1,6 @@
 //! Admin bearer token validation via rangular Host validators.
 
-use rangular_host::{first_error, min_length, required};
+use rangular::host::{first_error, min_length, required};
 
 /// Validates a pasted admin API bearer token before save.
 ///

@@ -192,23 +192,23 @@ ci: lint test doc openapi-check audit deny
 COVERAGE_IGNORE := /src/bin/|/src/main\.rs$$
 
 coverage:
-	cd $(ROOT) && mkdir -p coverage && RUSTUP_TOOLCHAIN=stable $(CARGO) llvm-cov --workspace --locked \
+	cd $(ROOT) && mkdir -p coverage && DATABASE_URL=$(DATABASE_URL) RUSTUP_TOOLCHAIN=stable $(CARGO) llvm-cov --workspace --locked \
 		--exclude rustashop-persist-seaorm --lcov \
 		--ignore-filename-regex '$(COVERAGE_IGNORE)' \
 		--output-path coverage/lcov.info
-	cd $(ROOT) && RUSTUP_TOOLCHAIN=stable $(CARGO) llvm-cov $(SEAORM_PACKAGES) $(SEAORM_FEATURES) --locked --lcov \
+	cd $(ROOT) && DATABASE_URL=$(DATABASE_URL) RUSTUP_TOOLCHAIN=stable $(CARGO) llvm-cov $(SEAORM_PACKAGES) $(SEAORM_FEATURES) --locked --lcov \
 		--ignore-filename-regex '$(COVERAGE_IGNORE)' \
 		--output-path coverage/lcov-seaorm.info
 
 ## Terminal summary only (default features workspace; needs DATABASE_URL for integration).
 coverage-summary:
-	cd $(ROOT) && RUSTUP_TOOLCHAIN=stable $(CARGO) llvm-cov --workspace --locked --summary-only \
+	cd $(ROOT) && DATABASE_URL=$(DATABASE_URL) RUSTUP_TOOLCHAIN=stable $(CARGO) llvm-cov --workspace --locked --summary-only \
 		--exclude rustashop-persist-seaorm \
 		--ignore-filename-regex '$(COVERAGE_IGNORE)'
 
 ## HTML report → `coverage/html/` (default features workspace).
 coverage-html:
-	cd $(ROOT) && mkdir -p coverage && RUSTUP_TOOLCHAIN=stable $(CARGO) llvm-cov --workspace --locked --html \
+	cd $(ROOT) && mkdir -p coverage && DATABASE_URL=$(DATABASE_URL) RUSTUP_TOOLCHAIN=stable $(CARGO) llvm-cov --workspace --locked --html \
 		--exclude rustashop-persist-seaorm \
 		--ignore-filename-regex '$(COVERAGE_IGNORE)' \
 		--output-dir coverage/html

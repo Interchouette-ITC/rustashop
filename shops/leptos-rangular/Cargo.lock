@@ -1355,6 +1355,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "rangular"
+version = "1.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0bd5324fbfbb4fa022564b610f9645535eea795ef296a15f7de6fe3b03e98437"
+dependencies = [
+ "rangular-aot",
+ "rangular-css",
+ "rangular-expr",
+ "rangular-host",
+ "rangular-macros",
+ "rangular-parser",
+ "rangular-runtime",
+]
+
+[[package]]
 name = "rangular-aot"
 version = "1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1397,12 +1412,34 @@ dependencies = [
 ]
 
 [[package]]
+name = "rangular-macros"
+version = "1.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "fea05f26e63c7d44cc4f82481e6fffaa84a3048533b392f8b3f6969218182509"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 3.0.10",
+]
+
+[[package]]
 name = "rangular-parser"
 version = "1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "1daab471f926d9cf57be0e3a1a32a22a3efa4c61e1b538756b0f91aa4fefcd05"
 dependencies = [
  "rangular-expr",
+]
+
+[[package]]
+name = "rangular-runtime"
+version = "1.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9a07ffa243191936fd3425b9d066a02c73022df4418466c39889e911c580e489"
+dependencies = [
+ "rangular-expr",
+ "rangular-host",
+ "rangular-parser",
 ]
 
 [[package]]
@@ -1691,10 +1728,7 @@ dependencies = [
  "js-sys",
  "leptos",
  "leptos_router",
- "rangular-aot",
- "rangular-css",
- "rangular-expr",
- "rangular-host",
+ "rangular",
  "rustashop-template-shop-default",
  "serde",
  "serde_json",
