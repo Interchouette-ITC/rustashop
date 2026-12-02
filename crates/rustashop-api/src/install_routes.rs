@@ -249,9 +249,9 @@ fn resolve_database_url(
     {
         return validate_database_url(raw).map_err(|error| error.to_string());
     }
-    let host = db_host.map(str::trim).unwrap_or("");
-    let user = db_user.map(str::trim).unwrap_or("");
-    let name = db_name.map(str::trim).unwrap_or("");
+    let host = db_host.map_or("", str::trim);
+    let user = db_user.map_or("", str::trim);
+    let name = db_name.map_or("", str::trim);
     if host.is_empty() && user.is_empty() && name.is_empty() && db_port.is_none() {
         return Err("database_url or db_host/db_user/db_name is required".into());
     }
@@ -487,15 +487,10 @@ mod tests {
     async fn check_db_absent_without_dist() {
         let dir = tempfile_dir("check-db-absent");
         assert_eq!(
-            install_check_db_response(Some(&dir), br#"{}"#)
-                .await
-                .status(),
+            install_check_db_response(Some(&dir), br"{}").await.status(),
             404
         );
-        assert_eq!(
-            install_check_db_response(None, br#"{}"#).await.status(),
-            404
-        );
+        assert_eq!(install_check_db_response(None, br"{}").await.status(), 404);
         let _ = fs::remove_dir_all(&dir);
     }
 
