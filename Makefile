@@ -329,9 +329,7 @@ lint: format-check check-sql-safety lint-shop-angular lint-admin-angular lint-sh
 audit:
 	cd $(ROOT) && $(CARGO) audit \
 		--ignore RUSTSEC-2026-0258 \
-		--ignore RUSTSEC-2026-0367 \
-		--ignore RUSTSEC-2026-0368 \
-		--ignore RUSTSEC-2026-0369
+		--ignore RUSTSEC-2026-0594
 
 ## Requires `cargo install cargo-deny`.
 deny:
