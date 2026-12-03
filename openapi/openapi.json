@@ -581,6 +581,30 @@
         }
       }
     },
+    "/v1/webmcp/tools.json": {
+      "get": {
+        "tags": [
+          "webmcp"
+        ],
+        "summary": "`GET /v1/webmcp/tools.json` `OpenAPI` stub.",
+        "operationId": "list_webmcp_tools",
+        "responses": {
+          "200": {
+            "description": "Shop WebMCP tool catalog (experimental)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/WebMcpToolResponse"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/{admin_api_prefix}/ai/providers": {
       "get": {
         "tags": [
@@ -1512,7 +1536,9 @@
           "method",
           "scope",
           "effect",
-          "human_approve_for_autonomous"
+          "human_approve_for_autonomous",
+          "remote_mcp",
+          "webmcp"
         ],
         "properties": {
           "effect": {
@@ -1535,6 +1561,10 @@
             "type": "string",
             "description": "Matching `OpenAPI` path template."
           },
+          "remote_mcp": {
+            "type": "boolean",
+            "description": "Advertised on remote MCP (`/mcp`)."
+          },
           "scope": {
             "type": "string",
             "description": "Shop vs admin authz class (`shop` / `admin`)."
@@ -1542,6 +1572,10 @@
           "summary": {
             "type": "string",
             "description": "One-line capability summary."
+          },
+          "webmcp": {
+            "type": "boolean",
+            "description": "Advertised on browser `WebMCP` (experimental)."
           }
         }
       },
@@ -2343,6 +2377,66 @@
         },
         "example": {
           "quantity": 2
+        }
+      },
+      "WebMcpAnnotations": {
+        "type": "object",
+        "description": "Safety hints for `WebMCP` clients.",
+        "required": [
+          "readOnlyHint",
+          "destructiveHint",
+          "consequentialHint"
+        ],
+        "properties": {
+          "consequentialHint": {
+            "type": "boolean",
+            "description": "Consequential hint."
+          },
+          "destructiveHint": {
+            "type": "boolean",
+            "description": "Destructive hint."
+          },
+          "readOnlyHint": {
+            "type": "boolean",
+            "description": "Read-only hint."
+          }
+        }
+      },
+      "WebMcpToolResponse": {
+        "type": "object",
+        "description": "One `WebMCP` tool row for `tools.json`.",
+        "required": [
+          "name",
+          "description",
+          "method",
+          "path",
+          "annotations",
+          "inputSchema"
+        ],
+        "properties": {
+          "annotations": {
+            "$ref": "#/components/schemas/WebMcpAnnotations",
+            "description": "MCP safety annotations."
+          },
+          "description": {
+            "type": "string",
+            "description": "Description."
+          },
+          "inputSchema": {
+            "description": "Empty object schema placeholder (agents fill query/body as needed)."
+          },
+          "method": {
+            "type": "string",
+            "description": "HTTP method."
+          },
+          "name": {
+            "type": "string",
+            "description": "Stable tool name."
+          },
+          "path": {
+            "type": "string",
+            "description": "Path template (commerce API)."
+          }
         }
       }
     },
