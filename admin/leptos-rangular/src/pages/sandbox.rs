@@ -1,9 +1,12 @@
 use leptos::prelude::*;
-use leptos_router::components::A;
+use rangular::aot::HostCell;
+use rangular::host::{Host, HostError, Value};
 
 use crate::head::HeadCtx;
 
-/// Sandbox surface placeholder until Host-dialect AOT for `sandbox_page` lands.
+include!(concat!(env!("OUT_DIR"), "/rangular/sandbox_page_view.rs"));
+
+/// Sandbox surface via shared `sandbox_page` Host template.
 #[component]
 pub fn SandboxPage() -> impl IntoView {
     let head = HeadCtx::expect();
@@ -12,15 +15,23 @@ pub fn SandboxPage() -> impl IntoView {
         head.set_sandbox();
     });
 
-    view! {
-        <section class="admin__page" aria-labelledby="sandbox-heading">
-            <h1 id="sandbox-heading" class="admin__title">"Sandbox"</h1>
-            <p class="admin__tagline">
-                "Sandbox jobs and audit. Full panel AOT lands with the shared template rewrite."
-            </p>
-            <p class="admin__tagline">
-                <A href="/agents">"Back to Agents"</A>
-            </p>
-        </section>
+    move || sandbox_page_view(HostCell::new(SandboxPageHost))
+}
+
+struct SandboxPageHost;
+
+impl Host for SandboxPageHost {
+    fn get(&self, name: &str) -> Option<Value> {
+        match name {
+            "tagline" => Some(Value::Str(
+                "Sandbox jobs and audit. Full panel grows with the shared template.".to_owned(),
+            )),
+            "agentsHref" => Some(Value::Str("/agents".to_owned())),
+            _ => None,
+        }
+    }
+
+    fn call(&mut self, _: &str, _: &[Value]) -> Result<Value, HostError> {
+        Ok(Value::Unit)
     }
 }

@@ -234,6 +234,22 @@ struct AddLineBody<'body> {
 }
 
 #[derive(Serialize)]
+struct PatchLineBody {
+    quantity: i32,
+}
+
+/// Shop AI tool row from `GET /v1/ai/tools`.
+#[derive(Clone, Debug, Deserialize)]
+pub struct AiTool {
+    pub name: String,
+    pub summary: String,
+    pub openapi_path: String,
+    pub method: String,
+    pub effect: String,
+    pub human_approve_for_autonomous: bool,
+}
+
+#[derive(Serialize)]
 struct CheckoutBody<'body> {
     cart_id: &'body str,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -301,6 +317,42 @@ pub async fn add_cart_line(cart_id: &str, variant_id: &str, quantity: i32) -> Re
         .header("content-type", "application/json")
         .body(body)
         .map_err(|err| format!("body: {err}"))?
+        .send()
+        .await
+        .map_err(|err| format!("network: {err}"))?;
+    read_json(resp).await
+}
+
+/// `PATCH /v1/carts/{id}/lines/{line_id}`.
+pub async fn update_cart_line(
+    cart_id: &str,
+    line_id: &str,
+    quantity: i32,
+) -> Result<Cart, String> {
+    let body = serde_json::to_string(&PatchLineBody { quantity })
+        .map_err(|err| format!("encode: {err}"))?;
+    let resp = Request::patch(&url(&format!("/v1/carts/{cart_id}/lines/{line_id}")))
+        .header("content-type", "application/json")
+        .body(body)
+        .map_err(|err| format!("body: {err}"))?
+        .send()
+        .await
+        .map_err(|err| format!("network: {err}"))?;
+    read_json(resp).await
+}
+
+/// `DELETE /v1/carts/{id}/lines/{line_id}`.
+pub async fn remove_cart_line(cart_id: &str, line_id: &str) -> Result<Cart, String> {
+    let resp = Request::delete(&url(&format!("/v1/carts/{cart_id}/lines/{line_id}")))
+        .send()
+        .await
+        .map_err(|err| format!("network: {err}"))?;
+    read_json(resp).await
+}
+
+/// `GET /v1/ai/tools` (shop-scoped catalog).
+pub async fn list_ai_tools() -> Result<Vec<AiTool>, String> {
+    let resp = Request::get(&url("/v1/ai/tools"))
         .send()
         .await
         .map_err(|err| format!("network: {err}"))?;

@@ -1,9 +1,12 @@
 use leptos::prelude::*;
-use leptos_router::components::A;
+use rangular::aot::HostCell;
+use rangular::host::{Host, HostError, Value};
 
 use crate::head::HeadCtx;
 
-/// Agents surface placeholder until Host-dialect AOT for `agents_page` lands.
+include!(concat!(env!("OUT_DIR"), "/rangular/agents_page_view.rs"));
+
+/// Agents surface via shared `agents_page` Host template.
 #[component]
 pub fn AgentsPage() -> impl IntoView {
     let head = HeadCtx::expect();
@@ -12,15 +15,24 @@ pub fn AgentsPage() -> impl IntoView {
         head.set_agents();
     });
 
-    view! {
-        <section class="admin__page" aria-labelledby="agents-heading">
-            <h1 id="agents-heading" class="admin__title">"Agents"</h1>
-            <p class="admin__tagline">
-                "Operator AI tools and providers. Full panel AOT lands with the shared template rewrite."
-            </p>
-            <p class="admin__tagline">
-                <A href="/sandbox">"Open Sandbox"</A>
-            </p>
-        </section>
+    move || agents_page_view(HostCell::new(AgentsPageHost))
+}
+
+struct AgentsPageHost;
+
+impl Host for AgentsPageHost {
+    fn get(&self, name: &str) -> Option<Value> {
+        match name {
+            "tagline" => Some(Value::Str(
+                "Operator AI tools and providers. Full panel grows with the shared template."
+                    .to_owned(),
+            )),
+            "sandboxHref" => Some(Value::Str("/sandbox".to_owned())),
+            _ => None,
+        }
+    }
+
+    fn call(&mut self, _: &str, _: &[Value]) -> Result<Value, HostError> {
+        Ok(Value::Unit)
     }
 }

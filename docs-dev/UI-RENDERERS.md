@@ -89,7 +89,7 @@ and `checkout_page`.
 
 ## Admin (pluggable)
 
-The back-office is **API-first**. Any SPA that speaks admin OpenAPI + auth may plug in (Angular, React, Vue, Leptos+rangular, …). rustashop ships an **Angular sample** (`admin/angular`) and a **Leptos+rangular sample** (`admin/leptos-rangular`: orders, products, Agents/Sandbox routes). Desktop operators can run the same Leptos wasm in **Tauri** (`admin/tauri`, `make admin-tauri`). Native **GPUI ops** (`ops/gpui`, `make ops-gpui`) is a separate client for orders + catalog stock sync.
+The back-office is **API-first**. Any SPA that speaks admin OpenAPI + auth may plug in (Angular, React, Vue, Leptos+rangular, …). rustashop ships an **Angular sample** (`admin/angular`) and a **Leptos+rangular sample** (`admin/leptos-rangular`: orders, products, Agents/Sandbox Host AOT + ManagedHead). Desktop operators can run the same Leptos wasm in **Tauri** (`admin/tauri`, `make admin-tauri`). Native **GPUI ops** (`ops/gpui`, `make ops-gpui`) is a separate client for orders + catalog stock sync.
 
 ## Make targets (shops)
 

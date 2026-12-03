@@ -13,7 +13,6 @@ mod app;
 mod cart;
 mod cart_ws;
 mod checkout;
-mod components;
 mod head;
 mod order;
 mod pages;

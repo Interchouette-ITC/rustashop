@@ -1,7 +1,4 @@
 //! Stage Host-dialect panels and compile them with `rangular-build`.
-//!
-//! Panel SCSS for pages still rendered as hand-written Leptos views is folded
-//! into the global stylesheet until those HTML templates are Host-dialect.
 
 use std::fs;
 use std::os::unix::fs::symlink;
@@ -9,11 +6,14 @@ use std::path::{Path, PathBuf};
 
 use rangular_build::{Config, HeadComponentAdapter, build};
 
-/// Panels whose HTML already compiles under the Host dialect (none yet).
-const AOT_PANELS: &[&str] = &[];
+const AOT_PANELS: &[&str] = &[
+    "orders_page",
+    "products_page",
+    "agents_page",
+    "sandbox_page",
+];
 
-/// SCSS still applied while page bodies remain hand-written Leptos.
-const STYLE_ONLY_PANELS: &[&str] = &["admin_shell", "orders_page", "products_page"];
+const STYLE_ONLY_PANELS: &[&str] = &["admin_shell"];
 
 fn main() {
     let manifest = PathBuf::from(std::env::var("CARGO_MANIFEST_DIR").expect("CARGO_MANIFEST_DIR"));
@@ -79,6 +79,13 @@ fn write_global_scss(path: &Path, template_root: &Path, extra_panel_scss: &[&str
             &mut css,
             &rustashop_template_admin_default::component_file(panel, "scss"),
         );
+    }
+    // Also fold page SCSS that ships beside AOT panels.
+    for panel in AOT_PANELS {
+        let scss = rustashop_template_admin_default::component_file(panel, "scss");
+        if scss.is_file() {
+            append_file(&mut css, &scss);
+        }
     }
     fs::write(path, css).unwrap_or_else(|err| {
         panic!("write {}: {err}", path.display());

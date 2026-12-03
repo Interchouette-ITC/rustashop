@@ -1,11 +1,16 @@
+use std::collections::HashMap;
+
 use leptos::prelude::*;
-use wasm_bindgen::JsCast;
+use rangular::aot::HostCell;
+use rangular::host::{Host, HostError, Value};
 
 use crate::api::{self, ORDER_STATUSES, Order};
 use crate::head::HeadCtx;
-use crate::token::use_token;
+use crate::token::{TokenCtx, use_token};
 
-/// Orders list + status PATCH (Angular `orders_page` analog).
+include!(concat!(env!("OUT_DIR"), "/rangular/orders_page_view.rs"));
+
+/// Orders list + status PATCH via shared `orders_page` Host template.
 #[component]
 pub fn OrdersPage() -> impl IntoView {
     let tokens = use_token();
@@ -18,146 +23,171 @@ pub fn OrdersPage() -> impl IntoView {
         head.set_orders();
     });
 
-    let load = move || {
-        let token = tokens.token.get();
-        if token.is_empty() {
-            orders.set(Vec::new());
-            error.set(None);
-            return;
-        }
-        busy.set(true);
-        error.set(None);
-        leptos::task::spawn_local(async move {
-            match api::list_orders(&token).await {
-                Ok(items) => orders.set(items),
-                Err(msg) => {
-                    error.set(Some(msg));
-                    orders.set(Vec::new());
-                }
-            }
-            busy.set(false);
-        });
-    };
-
     Effect::new(move |_| {
         let _ = tokens.token.get();
-        load();
+        spawn_reload(tokens, orders, busy, error);
     });
 
-    view! {
-        <section aria-labelledby="orders-heading">
-            <h1 id="orders-heading" class="admin__title">"Orders"</h1>
-            <p class="admin__tagline">
-                "Order list from the operator API. Change status with PATCH."
-            </p>
-            {move || error.get().map(|msg| view! {
-                <p class="admin__error" role="alert">{msg}</p>
-            })}
-            {move || render_orders_body(tokens, orders, busy, error, load)}
-        </section>
+    move || {
+        orders_page_view(HostCell::new(OrdersPageHost {
+            orders: orders.get(),
+            busy: busy.get(),
+            error: error.get(),
+            has_token: tokens.has_token(),
+            tokens,
+            orders_sig: orders,
+            busy_sig: busy,
+            error_sig: error,
+        }))
     }
 }
 
-fn render_orders_body(
-    tokens: crate::token::TokenCtx,
+fn spawn_reload(
+    tokens: TokenCtx,
     orders: RwSignal<Vec<Order>>,
     busy: RwSignal<bool>,
     error: RwSignal<Option<String>>,
-    load: impl Fn() + Copy + 'static,
-) -> AnyView {
-    let has_token = tokens.has_token();
-    let list = orders.get();
-    let is_busy = busy.get();
-    if is_busy && list.is_empty() {
-        return view! { <p class="admin__tagline">"Loading orders…"</p> }.into_any();
-    }
-    if !has_token {
-        return view! {
-            <p class="admin__tagline">
-                "Set an admin bearer token in the bar (RUSTASHOP_ADMIN_API_TOKEN value)."
-            </p>
-        }
-        .into_any();
-    }
-    if list.is_empty() {
-        return view! {
-            <p class="admin__empty">
-                "No orders yet. Place one from the shop checkout, then refresh."
-            </p>
-            <button type="button" class="admin__btn admin__btn--muted" on:click=move |_| load()>
-                "Refresh"
-            </button>
-        }
-        .into_any();
-    }
-    view! {
-        <div class="admin__panel">
-            <table class="admin__table">
-                <thead>
-                    <tr>
-                        <th scope="col">"Number"</th>
-                        <th scope="col">"State"</th>
-                        <th scope="col">"Total"</th>
-                        <th scope="col">"Id"</th>
-                        <th scope="col">"Action"</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {list
-                        .iter()
-                        .map(|order| order_row(order, tokens, orders, busy, error, load))
-                        .collect_view()}
-                </tbody>
-            </table>
-        </div>
-        <p class="admin__toolbar">
-            <button
-                type="button"
-                class="admin__btn admin__btn--muted"
-                disabled=move || busy.get()
-                on:click=move |_| load()
-            >
-                "Refresh"
-            </button>
-        </p>
-    }
-    .into_any()
-}
-
-fn order_row(
-    order: &Order,
-    tokens: crate::token::TokenCtx,
-    orders: RwSignal<Vec<Order>>,
-    busy: RwSignal<bool>,
-    error: RwSignal<Option<String>>,
-    load: impl Fn() + Copy + 'static,
-) -> impl IntoView {
-    let order_id = order.id.clone();
-    let current_state = order.state.clone();
-    let number = order.number.clone();
-    let total = order.total.display();
-    let id_display = order.id.clone();
-    let state_label = order.state.clone();
-    let state_for_options = order.state.as_str();
-    let select_value = current_state.clone();
-
-    let on_change = move |ev: web_sys::Event| {
-        let select: web_sys::HtmlSelectElement = ev.target().unwrap().unchecked_into();
-        let status = select.value();
-        if status == current_state {
-            return;
-        }
-        let token = tokens.token.get();
-        if token.is_empty() {
-            return;
-        }
-        let oid = order_id.clone();
-        busy.set(true);
+) {
+    let token = tokens.token.get();
+    if token.is_empty() {
+        orders.set(Vec::new());
         error.set(None);
+        return;
+    }
+    busy.set(true);
+    error.set(None);
+    leptos::task::spawn_local(async move {
+        match api::list_orders(&token).await {
+            Ok(items) => orders.set(items),
+            Err(msg) => {
+                error.set(Some(msg));
+                orders.set(Vec::new());
+            }
+        }
+        busy.set(false);
+    });
+}
+
+struct OrdersPageHost {
+    orders: Vec<Order>,
+    busy: bool,
+    error: Option<String>,
+    has_token: bool,
+    tokens: TokenCtx,
+    orders_sig: RwSignal<Vec<Order>>,
+    busy_sig: RwSignal<bool>,
+    error_sig: RwSignal<Option<String>>,
+}
+
+impl OrdersPageHost {
+    fn orders_map(&self) -> HashMap<&str, &Order> {
+        self.orders
+            .iter()
+            .map(|order| (order.id.as_str(), order))
+            .collect()
+    }
+
+    fn order_str(&self, id: &str, field: fn(&Order) -> String) -> Value {
+        Value::Str(
+            self.orders_map()
+                .get(id)
+                .map_or_default(|order| field(order)),
+        )
+    }
+}
+
+impl Host for OrdersPageHost {
+    fn get(&self, name: &str) -> Option<Value> {
+        let empty = self.orders.is_empty();
+        match name {
+            "hasError" => Some(Value::Bool(self.error.is_some())),
+            "errorMessage" => Some(Value::Str(self.error.clone().unwrap_or_default())),
+            "loading" => Some(Value::Bool(self.busy && empty && self.has_token)),
+            "needsToken" => Some(Value::Bool(!self.has_token)),
+            "empty" => Some(Value::Bool(self.has_token && !self.busy && empty)),
+            "hasOrders" => Some(Value::Bool(self.has_token && !empty)),
+            "busy" => Some(Value::Bool(self.busy)),
+            "orderIds" => Some(Value::List(
+                self.orders
+                    .iter()
+                    .map(|order| Value::Str(order.id.clone()))
+                    .collect(),
+            )),
+            "statuses" => Some(Value::List(
+                ORDER_STATUSES
+                    .iter()
+                    .map(|status| Value::Str((*status).to_owned()))
+                    .collect(),
+            )),
+            _ => None,
+        }
+    }
+
+    fn call(&mut self, name: &str, args: &[Value]) -> Result<Value, HostError> {
+        match name {
+            "orderNumber" => {
+                let id = args.first().and_then(Value::as_str).unwrap_or("");
+                Ok(self.order_str(id, |order| order.number.clone()))
+            }
+            "orderState" => {
+                let id = args.first().and_then(Value::as_str).unwrap_or("");
+                Ok(self.order_str(id, |order| order.state.clone()))
+            }
+            "orderTotal" => {
+                let id = args.first().and_then(Value::as_str).unwrap_or("");
+                Ok(self.order_str(id, |order| order.total.display()))
+            }
+            "reload" => {
+                spawn_reload(
+                    self.tokens,
+                    self.orders_sig,
+                    self.busy_sig,
+                    self.error_sig,
+                );
+                Ok(Value::Unit)
+            }
+            "setStatus" => Ok(self.call_set_status(args)),
+            _ => Err(HostError::UnknownMember(name.to_owned())),
+        }
+    }
+}
+
+impl OrdersPageHost {
+    fn call_set_status(&self, args: &[Value]) -> Value {
+        let id = args
+            .first()
+            .and_then(Value::as_str)
+            .unwrap_or("")
+            .to_owned();
+        let status = args
+            .get(1)
+            .and_then(Value::as_str)
+            .unwrap_or("")
+            .to_owned();
+        if id.is_empty() || status.is_empty() {
+            return Value::Unit;
+        }
+        if self
+            .orders_map()
+            .get(id.as_str())
+            .is_some_and(|order| order.state == status)
+        {
+            return Value::Unit;
+        }
+        let token = self.tokens.token.get();
+        if token.is_empty() {
+            return Value::Unit;
+        }
+        let orders_sig = self.orders_sig;
+        let busy_sig = self.busy_sig;
+        let error_sig = self.error_sig;
+        let tokens = self.tokens;
+        busy_sig.set(true);
+        error_sig.set(None);
         leptos::task::spawn_local(async move {
-            match api::patch_order_status(&token, &oid, &status).await {
+            match api::patch_order_status(&token, &id, &status).await {
                 Ok(updated) => {
-                    orders.update(|rows| {
+                    orders_sig.update(|rows| {
                         for row in rows.iter_mut() {
                             if row.id == updated.id {
                                 *row = updated.clone();
@@ -166,46 +196,13 @@ fn order_row(
                     });
                 }
                 Err(msg) => {
-                    error.set(Some(msg));
-                    load();
+                    error_sig.set(Some(msg));
+                    spawn_reload(tokens, orders_sig, busy_sig, error_sig);
+                    return;
                 }
             }
-            busy.set(false);
+            busy_sig.set(false);
         });
-    };
-
-    let badge_class = match state_for_options {
-        "placed" => "admin__badge admin__badge--placed",
-        "paid" => "admin__badge admin__badge--paid",
-        "shipped" => "admin__badge admin__badge--shipped",
-        "cancelled" => "admin__badge admin__badge--cancelled",
-        _ => "admin__badge",
-    };
-
-    view! {
-        <tr>
-            <td>{number}</td>
-            <td><span class=badge_class>{state_label}</span></td>
-            <td>{total}</td>
-            <td><code>{id_display}</code></td>
-            <td>
-                <select
-                    class="admin__select"
-                    prop:value=select_value
-                    disabled=move || busy.get()
-                    on:change=on_change
-                >
-                    {ORDER_STATUSES
-                        .iter()
-                        .map(|status| {
-                            let selected = *status == state_for_options;
-                            view! {
-                                <option value=*status selected=selected>{*status}</option>
-                            }
-                        })
-                        .collect_view()}
-                </select>
-            </td>
-        </tr>
+        Value::Unit
     }
 }
