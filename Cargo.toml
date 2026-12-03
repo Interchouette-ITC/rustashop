@@ -15,7 +15,9 @@ members = [
 ]
 exclude = [
     "shops/leptos-rangular",
+    "admin/leptos-rangular",
     "templates/shop/default",
+    "templates/admin/default",
     "extensions/fixtures/pricing-adjust",
     "extensions/fixtures/wasmer-quote-rust",
     "fuzz",
@@ -28,7 +30,7 @@ license = "OSL-3.0"
 version = "0.1.0"
 authors = ["Interchouette"]
 repository = "https://github.com/Interchouette-ITC/rustashop"
-rust-version = "1.99.0"
+rust-version = "1.100.0"
 
 [workspace.dependencies]
 rustashop = { path = "crates/rustashop", version = "0.1.0" }
@@ -59,6 +61,7 @@ serenade-string = { git = "https://github.com/Interchouette-ITC/Serenade.git", b
 serenade-workflow = { git = "https://github.com/Interchouette-ITC/Serenade.git", branch = "dev" }
 serenade-component-host = { git = "https://github.com/Interchouette-ITC/Serenade.git", branch = "dev" }
 serenade-sandbox = { git = "https://github.com/Interchouette-ITC/Serenade.git", branch = "dev" }
+serenade-view = { git = "https://github.com/Interchouette-ITC/Serenade.git", branch = "dev" }
 actix-web = "4"
 actix-files = "0.7"
 actix-ws = "0.4"
@@ -97,7 +100,7 @@ tokio-tungstenite = { version = "0.30.0", default-features = false, features = [
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter", "ansi"] }
 utoipa = { version = "6", features = ["actix_extras"] }
-rstest = "0.28"
+rstest = "0.29"
 mockall = "0.15"
 insta = { version = "1", features = ["json"] }
 wiremock = "0.6"

@@ -2,7 +2,7 @@ use leptos::prelude::*;
 use leptos_router::components::A;
 use wasm_bindgen::JsCast;
 
-use crate::api::{API_BASE_STORAGE_KEY, api_base, save_api_base};
+use crate::api::{api_base, save_api_base, API_BASE_STORAGE_KEY};
 use crate::auth::validate_admin_token;
 use crate::token::use_token;
 
@@ -46,6 +46,8 @@ pub fn AdminShell(children: Children) -> impl IntoView {
                         <nav class="admin__nav" aria-label="Admin">
                             <A href="/" exact=true>"Orders"</A>
                             <A href="/products">"Products"</A>
+                            <A href="/agents">"Agents"</A>
+                            <A href="/sandbox">"Sandbox"</A>
                         </nav>
                     </div>
                     <div class="admin__token">

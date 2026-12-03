@@ -1,14 +1,15 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
-import { ActivatedRoute, RouterLink } from '@angular/router';
-import { FormsModule } from '@angular/forms';
+import { ActivatedRoute } from '@angular/router';
 
 import { CartStore, CatalogStore, formatApiError } from '@rustashop/shop-core';
 import { MoneyPipe } from '@rustashop/shop-shared';
-import { template as productDetailTpl, styles as productDetailStyles } from '@generated/product_detail.ng';
+import {
+  template as productDetailTpl,
+  styles as productDetailStyles,
+} from '@generated/product_detail.ng';
 
 @Component({
   selector: 'rs-product-detail',
-  imports: [RouterLink, FormsModule, MoneyPipe],
   template: productDetailTpl,
   styles: productDetailStyles,
 })
@@ -16,47 +17,135 @@ export class ProductDetailPage implements OnInit {
   private readonly catalog = inject(CatalogStore);
   private readonly cartStore = inject(CartStore);
   private readonly route = inject(ActivatedRoute);
+  private readonly money = new MoneyPipe();
 
-  protected readonly product = this.catalog.product;
-  protected readonly loading = this.catalog.loadingDetail;
-  protected readonly error = signal<string | null>(null);
-  protected readonly notice = signal<string | null>(null);
-  protected readonly selectedVariantId = signal<string | null>(null);
-  protected readonly quantity = signal(1);
-  protected readonly adding = signal(false);
+  private readonly errorText = signal('');
+  private readonly noticeText = signal('');
+  private readonly selectedId = signal('');
+  private readonly qty = signal('1');
+  private readonly isAdding = signal(false);
+
+  protected readonly catalogHref = '/';
+  protected readonly cartHref = '/cart';
+
+  protected get loading(): boolean {
+    return this.catalog.loadingDetail();
+  }
+
+  protected get hasError(): boolean {
+    return !!this.errorText();
+  }
+
+  protected get errorMessage(): string {
+    return this.errorText();
+  }
+
+  protected get hasProduct(): boolean {
+    return !!this.catalog.product();
+  }
+
+  protected get productName(): string {
+    return this.catalog.product()?.name ?? '';
+  }
+
+  protected get productSlug(): string {
+    return this.catalog.product()?.slug ?? '';
+  }
+
+  protected get productDescription(): string {
+    return this.catalog.product()?.description ?? '';
+  }
+
+  protected get notice(): string {
+    return this.noticeText();
+  }
+
+  protected get emptyVariants(): boolean {
+    const product = this.catalog.product();
+    return !!product && (product.variants?.length ?? 0) === 0;
+  }
+
+  protected get hasVariants(): boolean {
+    return (this.catalog.product()?.variants?.length ?? 0) > 0;
+  }
+
+  protected get variantIds(): string[] {
+    return this.catalog.product()?.variants?.map((variant) => variant.id) ?? [];
+  }
+
+  protected get selectedVariantId(): string {
+    return this.selectedId();
+  }
+
+  protected get quantity(): string {
+    return this.qty();
+  }
+
+  protected get adding(): boolean {
+    return this.isAdding();
+  }
+
+  protected get addDisabled(): boolean {
+    return this.isAdding() || !this.selectedId();
+  }
+
+  protected get addLabel(): string {
+    return this.isAdding() ? 'Adding...' : 'Add to cart';
+  }
 
   ngOnInit(): void {
     const id = this.route.snapshot.paramMap.get('id');
     if (!id) {
-      this.error.set('Missing product id.');
+      this.errorText.set('Missing product id.');
       return;
     }
     void this.catalog
       .loadProduct(id)
       .then((body) => {
-        this.error.set(null);
-        this.selectedVariantId.set(body.variants[0]?.id ?? null);
+        this.errorText.set('');
+        this.selectedId.set(body.variants[0]?.id ?? '');
       })
       .catch((err: unknown) => {
-        this.error.set(this.catalog.error() ?? formatApiError(err));
+        this.errorText.set(this.catalog.error() ?? formatApiError(err));
       });
   }
 
+  protected variantLabel(id: string): string {
+    const variant = this.catalog.product()?.variants?.find((item) => item.id === id);
+    if (!variant) {
+      return '';
+    }
+    const title = variant.name || variant.sku;
+    const price = this.money.transform(variant.price.amount_minor, variant.price.currency);
+    return `${title} - ${price} (stock ${variant.stock_quantity})`;
+  }
+
+  protected setVariant(ev: Event): void {
+    const value = (ev.target as HTMLSelectElement | null)?.value ?? '';
+    this.selectedId.set(value);
+  }
+
+  protected setQuantity(ev: Event): void {
+    const raw = (ev.target as HTMLInputElement | null)?.value ?? '1';
+    const parsed = Number.parseInt(raw, 10);
+    this.qty.set(String(Number.isFinite(parsed) && parsed > 0 ? parsed : 1));
+  }
+
   protected async addToCart(): Promise<void> {
-    const variantId = this.selectedVariantId();
+    const variantId = this.selectedId();
     if (!variantId) {
       return;
     }
-    this.adding.set(true);
-    this.notice.set(null);
-    this.error.set(null);
+    this.isAdding.set(true);
+    this.noticeText.set('');
+    this.errorText.set('');
     try {
-      await this.cartStore.addLine(variantId, this.quantity());
-      this.notice.set('Added to cart.');
+      await this.cartStore.addLine(variantId, Number.parseInt(this.qty(), 10) || 1);
+      this.noticeText.set('Added to cart.');
     } catch (err) {
-      this.error.set(formatApiError(err));
+      this.errorText.set(formatApiError(err));
     } finally {
-      this.adding.set(false);
+      this.isAdding.set(false);
     }
   }
 }

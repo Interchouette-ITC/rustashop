@@ -100,7 +100,7 @@ help:
 	@echo "  make lint-pos-gpui          clippy POS GPUI crate"
 	@echo "  make install-ui  build Vite+Vue install funnel into install/dist (API serves /install when present)"
 	@echo "  make install-dev Vite dev server for install UI (proxies /install/api via RUSTASHOP_API_PROXY / RUSTASHOP_BIND)"
-	@echo "  make install-cli run rustashop-install (writes .env; then mv install install.off)"
+	@echo "  make install-cli run rustashop-install (writes DATABASE_URL + admin secrets to .env; then mv install install.off)"
 	@echo "  make format     cargo fmt"
 	@echo "  make audit      cargo audit"
 	@echo "  make deny       cargo deny check"
@@ -192,23 +192,23 @@ ci: lint test doc openapi-check audit deny
 COVERAGE_IGNORE := /src/bin/|/src/main\.rs$$
 
 coverage:
-	cd $(ROOT) && mkdir -p coverage && RUSTUP_TOOLCHAIN=stable $(CARGO) llvm-cov --workspace --locked \
+	cd $(ROOT) && mkdir -p coverage && DATABASE_URL=$(DATABASE_URL) RUSTUP_TOOLCHAIN=stable $(CARGO) llvm-cov --workspace --locked \
 		--exclude rustashop-persist-seaorm --lcov \
 		--ignore-filename-regex '$(COVERAGE_IGNORE)' \
 		--output-path coverage/lcov.info
-	cd $(ROOT) && RUSTUP_TOOLCHAIN=stable $(CARGO) llvm-cov $(SEAORM_PACKAGES) $(SEAORM_FEATURES) --locked --lcov \
+	cd $(ROOT) && DATABASE_URL=$(DATABASE_URL) RUSTUP_TOOLCHAIN=stable $(CARGO) llvm-cov $(SEAORM_PACKAGES) $(SEAORM_FEATURES) --locked --lcov \
 		--ignore-filename-regex '$(COVERAGE_IGNORE)' \
 		--output-path coverage/lcov-seaorm.info
 
 ## Terminal summary only (default features workspace; needs DATABASE_URL for integration).
 coverage-summary:
-	cd $(ROOT) && RUSTUP_TOOLCHAIN=stable $(CARGO) llvm-cov --workspace --locked --summary-only \
+	cd $(ROOT) && DATABASE_URL=$(DATABASE_URL) RUSTUP_TOOLCHAIN=stable $(CARGO) llvm-cov --workspace --locked --summary-only \
 		--exclude rustashop-persist-seaorm \
 		--ignore-filename-regex '$(COVERAGE_IGNORE)'
 
 ## HTML report → `coverage/html/` (default features workspace).
 coverage-html:
-	cd $(ROOT) && mkdir -p coverage && RUSTUP_TOOLCHAIN=stable $(CARGO) llvm-cov --workspace --locked --html \
+	cd $(ROOT) && mkdir -p coverage && DATABASE_URL=$(DATABASE_URL) RUSTUP_TOOLCHAIN=stable $(CARGO) llvm-cov --workspace --locked --html \
 		--exclude rustashop-persist-seaorm \
 		--ignore-filename-regex '$(COVERAGE_IGNORE)' \
 		--output-dir coverage/html
@@ -329,9 +329,7 @@ lint: format-check check-sql-safety lint-shop-angular lint-admin-angular lint-sh
 audit:
 	cd $(ROOT) && $(CARGO) audit \
 		--ignore RUSTSEC-2026-0258 \
-		--ignore RUSTSEC-2026-0367 \
-		--ignore RUSTSEC-2026-0368 \
-		--ignore RUSTSEC-2026-0369
+		--ignore RUSTSEC-2026-0594
 
 ## Requires `cargo install cargo-deny`.
 deny:
