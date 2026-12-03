@@ -7,11 +7,11 @@ Tower-native.
 
 ## Surfaces
 
-| Surface | URL merchants see | Process | Auth |
-| --- | --- | --- | --- |
-| Shop remote MCP | `https://shop.example/mcp` or `https://mcp.shop.example` | `rustashop-mcp` HTTP | Optional envelope bearer; shop tools hit public `/v1` |
-| Admin remote MCP | `https://admin.example/mcp` or `https://mcp.admin.example` | same binary (audience filter) | Envelope bearer; admin tools forward bearer to Actix |
-| WebMCP (shop/admin pages) | Same-origin script + `/v1/webmcp/tools.json` | Actix API serves catalog + shim | Session cookie + CSRF; experimental |
+| Surface                   | URL merchants see                                          | Process                         | Auth                                                  |
+| ------------------------- | ---------------------------------------------------------- | ------------------------------- | ----------------------------------------------------- |
+| Shop remote MCP           | `https://shop.example/mcp` or `https://mcp.shop.example`   | `rustashop-mcp` HTTP            | Optional envelope bearer; shop tools hit public `/v1` |
+| Admin remote MCP          | `https://admin.example/mcp` or `https://mcp.admin.example` | same binary (audience filter)   | Envelope bearer; admin tools forward bearer to Actix  |
+| WebMCP (shop/admin pages) | Same-origin script + `/v1/webmcp/tools.json`               | Actix API serves catalog + shim | Session cookie + CSRF; experimental                   |
 
 Path and subdomain are equivalent at the reverse proxy. Default recipe: path `/mcp`.
 
@@ -29,16 +29,16 @@ make run-api
 make run-mcp-http   # 127.0.0.1:8090/mcp
 ```
 
-| Variable | Role |
-| --- | --- |
-| `RUSTASHOP_API_BASE` | Actix API base (default `http://127.0.0.1:8080`) |
-| `RUSTASHOP_MCP_ADDR` | MCP listen (default `127.0.0.1:8090`) |
-| `RUSTASHOP_MCP_AUDIENCE` | `shop` \| `admin` \| `all` (default `all`) |
-| `RUSTASHOP_MCP_REQUIRE_AUTH` | `1` to require `Authorization` on HTTP `/mcp` |
-| `RUSTASHOP_MCP_HTTP_TOKEN` | When set, HTTP bearer must match (implies require auth) |
-| `RUSTASHOP_ADMIN_API_TOKEN` | Fallback admin bearer for stdio / when request has no bearer |
-| `RUSTASHOP_MCP_ALLOW_COMMIT` | `1` to allow `place_order` / `patch_order_status` |
-| `RUSTASHOP_ADMIN_API_PREFIX` | Opaque admin URI segment |
+| Variable                     | Role                                                         |
+| ---------------------------- | ------------------------------------------------------------ |
+| `RUSTASHOP_API_BASE`         | Actix API base (default `http://127.0.0.1:8080`)             |
+| `RUSTASHOP_MCP_ADDR`         | MCP listen (default `127.0.0.1:8090`)                        |
+| `RUSTASHOP_MCP_AUDIENCE`     | `shop` \| `admin` \| `all` (default `all`)                   |
+| `RUSTASHOP_MCP_REQUIRE_AUTH` | `1` to require `Authorization` on HTTP `/mcp`                |
+| `RUSTASHOP_MCP_HTTP_TOKEN`   | When set, HTTP bearer must match (implies require auth)      |
+| `RUSTASHOP_ADMIN_API_TOKEN`  | Fallback admin bearer for stdio / when request has no bearer |
+| `RUSTASHOP_MCP_ALLOW_COMMIT` | `1` to allow `place_order` / `patch_order_status`            |
+| `RUSTASHOP_ADMIN_API_PREFIX` | Opaque admin URI segment                                     |
 
 ## Reverse proxy (path)
 

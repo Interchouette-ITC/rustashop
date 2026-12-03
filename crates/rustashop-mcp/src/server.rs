@@ -270,6 +270,7 @@ type McpStreamableService = rmcp::transport::streamable_http_server::tower::Stre
 >;
 
 fn streamable_service() -> McpStreamableService {
+    // Same Tower path as codecov-mcp / interchouette MCP (rmcp streamable HTTP).
     let config =
         rmcp::transport::streamable_http_server::tower::StreamableHttpServerConfig::default();
     rmcp::transport::streamable_http_server::tower::StreamableHttpService::new(

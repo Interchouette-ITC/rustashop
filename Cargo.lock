@@ -7504,6 +7504,8 @@ dependencies = [
 [[package]]
 name = "serenade-mcp"
 version = "1.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "1400361c3e8192c8fbfd18c73cb67c40541886ae987a579689f1fec6daaac3c7"
 dependencies = [
  "serde",
  "serde_json",
