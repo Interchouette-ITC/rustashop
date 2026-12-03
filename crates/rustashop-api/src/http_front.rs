@@ -1160,6 +1160,34 @@ mod tests {
     }
 
     #[actix_web::test]
+    async fn webmcp_tools_and_js_via_serenade_kernel() {
+        let app = actix_test::init_service(
+            App::new()
+                .app_data(test_kernel())
+                .configure(|cfg| configure_serenade_front(cfg, DEFAULT_ADMIN_API_PREFIX)),
+        )
+        .await;
+
+        let tools_req = actix_test::TestRequest::get()
+            .uri("/v1/webmcp/tools.json")
+            .to_request();
+        let tools_resp = actix_test::call_service(&app, tools_req).await;
+        assert!(tools_resp.status().is_success());
+        let tools_body = actix_test::read_body(tools_resp).await;
+        let tools_text = std::str::from_utf8(&tools_body).expect("utf8");
+        assert!(tools_text.contains("list_products"));
+
+        let js_req = actix_test::TestRequest::get()
+            .uri("/v1/webmcp.js")
+            .to_request();
+        let js_resp = actix_test::call_service(&app, js_req).await;
+        assert!(js_resp.status().is_success());
+        let js_body = actix_test::read_body(js_resp).await;
+        let js_text = std::str::from_utf8(&js_body).expect("utf8");
+        assert!(js_text.contains("/v1/webmcp/tools.json"));
+    }
+
+    #[actix_web::test]
     async fn readyz_via_serenade_kernel() {
         let app = actix_test::init_service(
             App::new()

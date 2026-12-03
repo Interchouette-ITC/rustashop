@@ -137,4 +137,17 @@ mod tests {
         let body = std::str::from_utf8(resp.body()).expect("utf8");
         assert!(body.contains(WEBMCP_TOOLS_PATH));
     }
+
+    #[test]
+    fn tools_json_response_headers() {
+        let resp = webmcp_tools_response();
+        assert_eq!(resp.status(), 200);
+        assert_eq!(
+            resp.headers().get("cache-control"),
+            Some("private, no-cache")
+        );
+        assert_eq!(resp.headers().get("x-robots-tag"), Some("noindex"));
+        let body = std::str::from_utf8(resp.body()).expect("utf8");
+        assert!(body.contains("list_products"));
+    }
 }

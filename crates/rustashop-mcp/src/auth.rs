@@ -77,14 +77,9 @@ impl HttpAuthConfig {
         if !self.require_auth {
             return Ok(());
         }
-        let Some(raw) = authorization.map(str::trim).filter(|s| !s.is_empty()) else {
+        let Some(token) = bearer_token(authorization) else {
             return Err("missing Authorization");
         };
-        let token = raw
-            .strip_prefix("Bearer ")
-            .or_else(|| raw.strip_prefix("bearer "))
-            .unwrap_or(raw)
-            .trim();
         if token.is_empty() {
             return Err("empty bearer");
         }
@@ -98,22 +93,30 @@ impl HttpAuthConfig {
 }
 
 /// Extracts a bearer token from an `Authorization` header value.
+///
+/// Returns `None` when the header is absent/blank. Returns `Some("")` when the
+/// header is a bare `Bearer` / `bearer` scheme with no token.
 #[must_use]
 pub fn bearer_from_authorization(authorization: Option<&str>) -> Option<String> {
+    bearer_token(authorization).map(str::to_owned)
+}
+
+fn bearer_token(authorization: Option<&str>) -> Option<&str> {
     let raw = authorization?.trim();
     if raw.is_empty() {
         return None;
     }
-    let token = raw
+    let rest = raw
         .strip_prefix("Bearer ")
         .or_else(|| raw.strip_prefix("bearer "))
-        .unwrap_or(raw)
-        .trim();
-    if token.is_empty() {
-        None
-    } else {
-        Some(token.to_owned())
-    }
+        .unwrap_or_else(|| {
+            if raw.eq_ignore_ascii_case("bearer") {
+                ""
+            } else {
+                raw
+            }
+        });
+    Some(rest.trim())
 }
 
 /// Request-scoped bearer for forwarding into Actix admin calls.
@@ -172,6 +175,68 @@ mod tests {
             bearer_from_authorization(Some("Bearer abc")),
             Some("abc".into())
         );
+        assert_eq!(
+            bearer_from_authorization(Some("bearer xyz")),
+            Some("xyz".into())
+        );
         assert_eq!(bearer_from_authorization(Some("")), None);
+        assert_eq!(
+            bearer_from_authorization(Some("Bearer")),
+            Some(String::new())
+        );
+        assert_eq!(
+            bearer_from_authorization(Some("Bearer ")),
+            Some(String::new())
+        );
+        assert_eq!(bearer_from_authorization(Some("   ")), None);
+    }
+
+    #[test]
+    fn lowercase_bearer_and_empty_token() {
+        let cfg = HttpAuthConfig {
+            require_auth: true,
+            http_token: None,
+        };
+        assert!(cfg.check_authorization(Some("bearer tok")).is_ok());
+        assert!(cfg.check_authorization(Some("Bearer")).is_err());
+        assert!(cfg.check_authorization(Some("bearer ")).is_err());
+    }
+
+    #[test]
+    fn audience_from_env_shop_and_admin() {
+        static ENV_LOCK: Mutex<()> = Mutex::new(());
+        let _guard = ENV_LOCK.lock().expect("env lock");
+        let previous = std::env::var(AUDIENCE_ENV).ok();
+        // SAFETY: single-threaded under ENV_LOCK for this process key.
+        unsafe {
+            std::env::set_var(AUDIENCE_ENV, "shop");
+        }
+        assert_eq!(McpAudience::from_env(), McpAudience::Shop);
+        unsafe {
+            std::env::set_var(AUDIENCE_ENV, "SHOP");
+        }
+        assert_eq!(McpAudience::from_env(), McpAudience::Shop);
+        unsafe {
+            std::env::set_var(AUDIENCE_ENV, "admin");
+        }
+        assert_eq!(McpAudience::from_env(), McpAudience::Admin);
+        unsafe {
+            std::env::set_var(AUDIENCE_ENV, "ADMIN");
+        }
+        assert_eq!(McpAudience::from_env(), McpAudience::Admin);
+        match previous {
+            Some(value) => unsafe { std::env::set_var(AUDIENCE_ENV, value) },
+            None => unsafe { std::env::remove_var(AUDIENCE_ENV) },
+        }
+    }
+
+    #[test]
+    fn forwarded_bearer_roundtrip() {
+        clear_forwarded_bearer();
+        assert_eq!(forwarded_bearer(), None);
+        set_forwarded_bearer(Some("fwd".into()));
+        assert_eq!(forwarded_bearer(), Some("fwd".into()));
+        clear_forwarded_bearer();
+        assert_eq!(forwarded_bearer(), None);
     }
 }

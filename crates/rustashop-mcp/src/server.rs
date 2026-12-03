@@ -97,13 +97,8 @@ impl RustashopMcp {
     }
 
     fn audit(tool_name: &str, phase: &str, ok: bool) {
-        tracing::info!(
-            target: "rustashop_mcp.audit",
-            tool = tool_name,
-            phase = phase,
-            ok = ok,
-            "mcp tool"
-        );
+        // Single-line fields so llvm-cov counts the call site (multi-line tracing macros often miss).
+        tracing::info!(target: "rustashop_mcp.audit", tool = tool_name, phase = phase, ok = ok, "mcp tool");
     }
 }
 
@@ -448,6 +443,10 @@ impl ServerHandler for RustashopMcp {
 
 #[cfg(test)]
 impl RustashopMcp {
+    fn refuse_audience_for_test(&self, tool_name: &str) -> Result<(), String> {
+        self.refuse_audience(tool_name)
+    }
+
     async fn call_list_products(
         &self,
         input: ListProductsInput,
@@ -525,8 +524,12 @@ mod tests {
         place_order_input_example, update_cart_line_input_example,
     };
     use serde_json::json;
+    use std::sync::Mutex;
     use wiremock::matchers::{header, method, path, path_regex, query_param};
     use wiremock::{Mock, MockServer, ResponseTemplate};
+
+    /// Serializes tests that mutate MCP HTTP auth env or bind with `from_env` auth.
+    static HTTP_AUTH_ENV_LOCK: Mutex<()> = Mutex::new(());
 
     async fn poll_tcp_ready(addr: std::net::SocketAddr, attempts: u32) -> bool {
         for _ in 0..attempts {
@@ -579,11 +582,98 @@ mod tests {
         assert!(result.is_error.unwrap_or(false));
     }
 
+    #[tokio::test]
+    async fn admin_audience_allows_admin_and_unknown_tool_name() {
+        let mcp =
+            RustashopMcp::with_client(CommerceClient::new_for_test("http://127.0.0.1:9", false))
+                .with_audience(McpAudience::Admin);
+        assert!(mcp.refuse_audience_for_test("list_admin_products").is_ok());
+        assert!(mcp.refuse_audience_for_test("list_products").is_err());
+        assert!(
+            mcp.refuse_audience_for_test("definitely_not_a_tool")
+                .is_ok()
+        );
+        let result = mcp
+            .call_list_admin_products(AdminListInput {
+                limit: None,
+                offset: None,
+            })
+            .await
+            .expect("tool result");
+        // API unreachable → tool error text, but audience allowed (not the out-of-audience message).
+        assert!(result.is_error.unwrap_or(false));
+        let text = format!("{result:?}");
+        assert!(!text.contains("out of MCP audience"));
+    }
+
     #[test]
     fn mcp_paths_include_admin_alias() {
         assert!(is_mcp_path("/mcp"));
         assert!(is_mcp_path("/admin/mcp/"));
         assert!(!is_mcp_path("/v1/products"));
+    }
+
+    #[tokio::test]
+    #[allow(clippy::await_holding_lock)]
+    async fn http_rejects_missing_auth_and_serves_admin_alias() {
+        // Hold the lock for the whole test so concurrent env readers cannot race.
+        let _guard = HTTP_AUTH_ENV_LOCK.lock().expect("env lock");
+        let prev_require = std::env::var(crate::auth::REQUIRE_AUTH_ENV).ok();
+        let prev_token = std::env::var(crate::auth::HTTP_TOKEN_ENV).ok();
+        unsafe {
+            std::env::set_var(crate::auth::REQUIRE_AUTH_ENV, "1");
+            std::env::remove_var(crate::auth::HTTP_TOKEN_ENV);
+        }
+
+        let (server, shutdown) = bind_http("127.0.0.1:0").await.expect("bind");
+        let addr = server.local_addr();
+        let join = tokio::spawn(async move { await_bound(server).await });
+        assert!(poll_tcp_ready(addr, 50).await);
+
+        let unauthorized = reqwest::Client::new()
+            .post(format!("http://{addr}/mcp"))
+            .header("content-type", "application/json")
+            .header("accept", "application/json, text/event-stream")
+            .body("{}")
+            .send()
+            .await
+            .expect("unauth");
+        assert_eq!(unauthorized.status().as_u16(), 401);
+
+        let authorized = reqwest::Client::new()
+            .post(format!("http://{addr}/admin/mcp"))
+            .header("content-type", "application/json")
+            .header("accept", "application/json, text/event-stream")
+            .header("authorization", "Bearer test-token")
+            .body("{}")
+            .send()
+            .await
+            .expect("admin alias");
+        assert_ne!(authorized.status().as_u16(), 401);
+        assert_ne!(authorized.status().as_u16(), 404);
+
+        let authorized_slash = reqwest::Client::new()
+            .post(format!("http://{addr}/admin/mcp/"))
+            .header("content-type", "application/json")
+            .header("accept", "application/json, text/event-stream")
+            .header("Authorization", "bearer test-token")
+            .body("{}")
+            .send()
+            .await
+            .expect("admin alias slash");
+        assert_ne!(authorized_slash.status().as_u16(), 401);
+
+        shutdown.shutdown();
+        join.await.expect("join").expect("shutdown");
+
+        match prev_require {
+            Some(v) => unsafe { std::env::set_var(crate::auth::REQUIRE_AUTH_ENV, v) },
+            None => unsafe { std::env::remove_var(crate::auth::REQUIRE_AUTH_ENV) },
+        }
+        match prev_token {
+            Some(v) => unsafe { std::env::set_var(crate::auth::HTTP_TOKEN_ENV, v) },
+            None => unsafe { std::env::remove_var(crate::auth::HTTP_TOKEN_ENV) },
+        }
     }
 
     #[tokio::test]
@@ -626,7 +716,13 @@ mod tests {
     }
 
     #[tokio::test]
+    #[allow(clippy::await_holding_lock)]
     async fn bind_http_serves_mcp_and_shuts_down() {
+        let _guard = HTTP_AUTH_ENV_LOCK.lock().expect("env lock");
+        unsafe {
+            std::env::remove_var(crate::auth::REQUIRE_AUTH_ENV);
+            std::env::remove_var(crate::auth::HTTP_TOKEN_ENV);
+        }
         let (server, shutdown) = bind_http("127.0.0.1:0").await.expect("bind");
         let addr = server.local_addr();
         let join = tokio::spawn(async move { await_bound(server).await });
