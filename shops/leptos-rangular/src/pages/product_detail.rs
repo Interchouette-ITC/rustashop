@@ -1,31 +1,17 @@
+use std::collections::HashMap;
+
 use leptos::prelude::*;
-use leptos_router::components::A;
 use leptos_router::hooks::use_params_map;
+use rangular::aot::HostCell;
+use rangular::host::{Host, HostError, Value};
 
 use crate::api::{self, ProductDetail, ProductVariant};
 use crate::cart::use_cart;
 use crate::head::HeadCtx;
 
-struct DetailViewModel {
-    error: Option<String>,
-    loading: bool,
-    product: Option<ProductDetail>,
-    notice: Option<String>,
-    selected_variant: RwSignal<String>,
-    quantity: RwSignal<i32>,
-    busy: RwSignal<bool>,
-    on_add: Callback<()>,
-}
+include!(concat!(env!("OUT_DIR"), "/rangular/product_detail_view.rs"));
 
-struct AddFormModel {
-    variants: Vec<ProductVariant>,
-    selected_variant: RwSignal<String>,
-    quantity: RwSignal<i32>,
-    busy: RwSignal<bool>,
-    on_add: Callback<()>,
-}
-
-/// Product detail + add-to-cart (same cart API as Angular).
+/// Product detail + add-to-cart (shared `product_detail` template).
 #[component]
 pub fn ProductDetailPage() -> impl IntoView {
     let params = use_params_map();
@@ -37,6 +23,7 @@ pub fn ProductDetailPage() -> impl IntoView {
     let notice = RwSignal::new(None::<String>);
     let selected_variant = RwSignal::new(String::new());
     let quantity = RwSignal::new(1_i32);
+    let adding = RwSignal::new(false);
 
     Effect::new(move |_| {
         let id = params.read().get("id").unwrap_or_default();
@@ -49,11 +36,10 @@ pub fn ProductDetailPage() -> impl IntoView {
             notice.set(None);
             match api::get_product(&id).await {
                 Ok(detail) => {
-                    head.set_product(
-                        &detail.name,
-                        &detail.id,
-                        detail.description.as_deref(),
-                    );
+                    if !detail.is_listed() {
+                        // Still show detail for direct links / debugging.
+                    }
+                    head.set_product(&detail.name, &detail.id, detail.description.as_deref());
                     selected_variant.set(first_variant_id(&detail));
                     product.set(Some(detail));
                 }
@@ -66,38 +52,41 @@ pub fn ProductDetailPage() -> impl IntoView {
         });
     });
 
-    let on_add = Callback::new(move |()| {
-        let variant_id = selected_variant.get();
-        let qty = quantity.get().max(1);
-        if variant_id.is_empty() {
-            return;
-        }
-        leptos::task::spawn_local(async move {
-            match cart.add_line(&variant_id, qty).await {
-                Ok(_) => notice.set(Some("Added to cart.".into())),
-                Err(err) => error.set(Some(err)),
+    move || {
+        let add_line = {
+            let cart = cart;
+            let selected_variant = selected_variant;
+            let quantity = quantity;
+            let notice = notice;
+            let error = error;
+            let adding = adding;
+            move || {
+                let variant_id = selected_variant.get();
+                let qty = quantity.get().max(1);
+                if variant_id.is_empty() {
+                    return;
+                }
+                adding.set(true);
+                leptos::task::spawn_local(async move {
+                    match cart.add_line(&variant_id, qty).await {
+                        Ok(_) => notice.set(Some("Added to cart.".into())),
+                        Err(err) => error.set(Some(err)),
+                    }
+                    adding.set(false);
+                });
             }
-        });
-    });
-
-    view! {
-        <section class="shop">
-            <p class="shop__tagline">
-                <A href="/">"Catalog"</A>
-            </p>
-            {move || {
-                detail_body(DetailViewModel {
-                    error: error.get(),
-                    loading: loading.get(),
-                    product: product.get(),
-                    notice: notice.get(),
-                    selected_variant,
-                    quantity,
-                    busy: cart.busy,
-                    on_add,
-                })
-            }}
-        </section>
+        };
+        product_detail_view(HostCell::new(ProductDetailHost {
+            product: product.get(),
+            loading: loading.get(),
+            error: error.get(),
+            notice: notice.get(),
+            selected_variant,
+            quantity,
+            adding,
+            cart_busy: cart.busy.get(),
+            add_line: Box::new(add_line),
+        }))
     }
 }
 
@@ -105,119 +94,125 @@ fn first_variant_id(detail: &ProductDetail) -> String {
     detail
         .variants
         .first()
-        .map_or_else(String::new, |variant| variant.id.clone())
+        .map_or_default(|variant| variant.id.clone())
 }
 
-fn variant_label(variant: &ProductVariant) -> String {
-    let name = variant.name.clone().unwrap_or_else(|| variant.sku.clone());
-    format!(
-        "{name} - {} (stock {}) [{}]",
-        variant.price.display(),
-        variant.stock_quantity,
-        variant.parent_product_id()
-    )
+struct ProductDetailHost {
+    product: Option<ProductDetail>,
+    loading: bool,
+    error: Option<String>,
+    notice: Option<String>,
+    selected_variant: RwSignal<String>,
+    quantity: RwSignal<i32>,
+    adding: RwSignal<bool>,
+    cart_busy: bool,
+    add_line: Box<dyn Fn()>,
 }
 
-fn detail_body(model: DetailViewModel) -> AnyView {
-    if let Some(message) = model.error {
-        return view! { <p class="shop__error" role="alert">{message}</p> }.into_any();
+impl ProductDetailHost {
+    fn variants(&self) -> &[ProductVariant] {
+        self.product
+            .as_ref()
+            .map_or(&[], |product| product.variants.as_slice())
     }
-    if model.loading {
-        return view! { <p class="shop__tagline">"Loading product…"</p> }.into_any();
+
+    fn variant_map(&self) -> HashMap<&str, &ProductVariant> {
+        self.variants()
+            .iter()
+            .map(|variant| (variant.id.as_str(), variant))
+            .collect()
     }
-    let Some(detail) = model.product else {
-        return view! { <p class="shop__tagline">"Product not found."</p> }.into_any();
-    };
-    let listed = detail.is_listed();
-    let variants = detail.variants.clone();
-    view! {
-        <article>
-            <header class="shop__hero">
-                <h1 class="shop__title">{detail.name.clone()}</h1>
-                <p class="shop__tagline">{format!("{} · {}", detail.slug, detail.id)}</p>
-                {(!listed).then(|| view! {
-                    <p class="shop__tagline" role="status">"This product is not listed in the catalog."</p>
-                })}
-            </header>
-            {detail.description.map_or_else(
-                || ().into_any(),
-                |text| view! { <p class="shop__tagline">{text}</p> }.into_any(),
-            )}
-            {model.notice.map_or_else(
-                || ().into_any(),
-                |ok| {
-                    view! {
-                        <p class="shop__notice" role="status">
-                            {ok}
-                            " "
-                            <A href="/cart">"View cart"</A>
-                        </p>
-                    }
-                    .into_any()
-                },
-            )}
-            {if variants.is_empty() {
-                view! { <p class="shop__tagline">"No variants available."</p> }.into_any()
+}
+
+impl Host for ProductDetailHost {
+    fn get(&self, name: &str) -> Option<Value> {
+        let product = self.product.as_ref();
+        match name {
+            "hasError" => Some(Value::Bool(self.error.is_some())),
+            "errorMessage" => Some(Value::Str(self.error.clone().unwrap_or_default())),
+            "loading" => Some(Value::Bool(self.loading)),
+            "hasProduct" => Some(Value::Bool(product.is_some())),
+            "productName" => Some(Value::Str(product.map_or_default(|p| p.name.clone()))),
+            "productSlug" => Some(Value::Str(product.map_or_default(|p| p.slug.clone()))),
+            "productDescription" => Some(Value::Str(
+                product
+                    .and_then(|p| p.description.clone())
+                    .unwrap_or_default(),
+            )),
+            "notice" => Some(Value::Str(self.notice.clone().unwrap_or_default())),
+            "emptyVariants" => Some(Value::Bool(
+                product.is_some() && self.variants().is_empty(),
+            )),
+            "hasVariants" => Some(Value::Bool(!self.variants().is_empty())),
+            "variantIds" => Some(Value::List(
+                self.variants()
+                    .iter()
+                    .map(|variant| Value::Str(variant.id.clone()))
+                    .collect(),
+            )),
+            "selectedVariantId" => Some(Value::Str(self.selected_variant.get())),
+            "quantity" => Some(Value::Str(self.quantity.get().to_string())),
+            "adding" => Some(Value::Bool(self.adding.get())),
+            "addDisabled" => Some(Value::Bool(
+                self.adding.get() || self.cart_busy || self.selected_variant.get().is_empty(),
+            )),
+            "addLabel" => Some(Value::Str(if self.adding.get() {
+                "Adding...".to_owned()
             } else {
-                add_form(AddFormModel {
-                    variants,
-                    selected_variant: model.selected_variant,
-                    quantity: model.quantity,
-                    busy: model.busy,
-                    on_add: model.on_add,
-                })
-            }}
-        </article>
+                "Add to cart".to_owned()
+            })),
+            "catalogHref" => Some(Value::Str("/".to_owned())),
+            "cartHref" => Some(Value::Str("/cart".to_owned())),
+            _ => None,
+        }
     }
-    .into_any()
-}
 
-fn add_form(model: AddFormModel) -> AnyView {
-    let selected_variant = model.selected_variant;
-    let quantity = model.quantity;
-    let busy = model.busy;
-    let on_add = model.on_add;
-    let variants = model.variants;
-    view! {
-        <div class="shop__form">
-            <label>
-                "Variant"
-                <select
-                    prop:value=move || selected_variant.get()
-                    on:change=move |ev| selected_variant.set(event_target_value(&ev))
-                >
-                    <For
-                        each=move || variants.clone()
-                        key=|variant| variant.id.clone()
-                        children=move |variant| {
-                            let label = variant_label(&variant);
-                            let id = variant.id;
-                            view! { <option value=id>{label}</option> }
-                        }
-                    />
-                </select>
-            </label>
-            <label>
-                "Quantity"
-                <input
-                    type="number"
-                    min="1"
-                    prop:value=move || quantity.get().to_string()
-                    on:input=move |ev| {
-                        if let Ok(value) = event_target_value(&ev).parse::<i32>() {
-                            quantity.set(value.max(1));
-                        }
-                    }
-                />
-            </label>
-            <button
-                type="button"
-                on:click=move |_| on_add.run(())
-                disabled=move || busy.get()
-            >
-                {move || if busy.get() { "Adding…" } else { "Add to cart" }}
-            </button>
-        </div>
+    fn set(&mut self, name: &str, value: Value) -> Result<(), HostError> {
+        match name {
+            "selectedVariantId" => {
+                self.selected_variant
+                    .set(value.as_str().unwrap_or("").to_owned());
+                Ok(())
+            }
+            "quantity" => {
+                let raw = value.as_str().unwrap_or("1");
+                self.quantity.set(raw.parse::<i32>().unwrap_or(1).max(1));
+                Ok(())
+            }
+            _ => Err(HostError::UnknownMember(name.to_owned())),
+        }
     }
-    .into_any()
+
+    fn call(&mut self, name: &str, args: &[Value]) -> Result<Value, HostError> {
+        match name {
+            "variantLabel" => {
+                let id = args.first().and_then(Value::as_str).unwrap_or("");
+                let label = self.variant_map().get(id).map_or_else(String::new, |variant| {
+                    let _parent = variant.parent_product_id();
+                    let title = variant.name.clone().unwrap_or_else(|| variant.sku.clone());
+                    format!(
+                        "{title} - {} (stock {})",
+                        variant.price.display(),
+                        variant.stock_quantity
+                    )
+                });
+                Ok(Value::Str(label))
+            }
+            "setVariant" => {
+                let id = args.first().and_then(Value::as_str).unwrap_or("").to_owned();
+                self.selected_variant.set(id);
+                Ok(Value::Unit)
+            }
+            "setQuantity" => {
+                let raw = args.first().and_then(Value::as_str).unwrap_or("1");
+                self.quantity.set(raw.parse::<i32>().unwrap_or(1).max(1));
+                Ok(Value::Unit)
+            }
+            "addToCart" => {
+                (self.add_line)();
+                Ok(Value::Unit)
+            }
+            _ => Err(HostError::UnknownMember(name.to_owned())),
+        }
+    }
 }

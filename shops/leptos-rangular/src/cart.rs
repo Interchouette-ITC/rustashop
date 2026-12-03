@@ -139,6 +139,42 @@ impl CartCtx {
         result
     }
 
+    /// Updates a line quantity via HTTP.
+    pub async fn update_line(&self, line_id: &str, quantity: i32) -> Result<Cart, String> {
+        self.busy.set(true);
+        self.error.set(None);
+        let result: Result<Cart, String> = async {
+            let cart = self.ensure_cart().await?;
+            let updated = api::update_cart_line(&cart.id, line_id, quantity.max(1)).await?;
+            self.apply_cart(Some(&updated));
+            Ok(updated)
+        }
+        .await;
+        self.busy.set(false);
+        if let Err(err) = &result {
+            self.error.set(Some(err.clone()));
+        }
+        result
+    }
+
+    /// Removes a line via HTTP.
+    pub async fn remove_line(&self, line_id: &str) -> Result<Cart, String> {
+        self.busy.set(true);
+        self.error.set(None);
+        let result: Result<Cart, String> = async {
+            let cart = self.ensure_cart().await?;
+            let updated = api::remove_cart_line(&cart.id, line_id).await?;
+            self.apply_cart(Some(&updated));
+            Ok(updated)
+        }
+        .await;
+        self.busy.set(false);
+        if let Err(err) = &result {
+            self.error.set(Some(err.clone()));
+        }
+        result
+    }
+
     /// Clears the local cart session after a successful checkout.
     pub fn clear_session(&self) {
         self.apply_cart(None);

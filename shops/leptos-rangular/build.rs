@@ -10,7 +10,14 @@ use std::path::{Path, PathBuf};
 use rangular_build::{build, Config, HeadComponentAdapter};
 
 /// Panels whose HTML already compiles under the Host dialect.
-const AOT_PANELS: &[&str] = &["product_card", "checkout_page"];
+const AOT_PANELS: &[&str] = &[
+    "product_card",
+    "product_list",
+    "product_detail",
+    "cart_page",
+    "checkout_page",
+    "discover_page",
+];
 
 fn main() {
     let manifest = PathBuf::from(std::env::var("CARGO_MANIFEST_DIR").expect("CARGO_MANIFEST_DIR"));

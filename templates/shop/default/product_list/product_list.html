@@ -4,24 +4,34 @@
     <p class="text-muted mb-0">Seeded demo products from the Commerce API.</p>
   </header>
 
-  @if (error(); as message) {
-    <div class="alert alert-warning" role="alert">{{ message }}</div>
-  } @else if (loading()) {
-    <p class="text-muted">Loading products…</p>
-  } @else if (products().length === 0) {
-    <p class="text-muted">No products yet. Migrate and seed the database, then refresh.</p>
-  } @else {
-    <div class="row g-3">
-      @for (product of products(); track product.id) {
-        <div class="col-12 col-md-6 col-lg-4">
-          <rs-product-card
-            [name]="product.name"
-            [slug]="product.slug"
-            [description]="product.description"
-            [detailHref]="'/products/' + product.id"
-          />
-        </div>
-      }
+  @if (hasError) {
+  <div class="alert alert-warning" role="alert">{{ errorMessage }}</div>
+  }
+
+  @if (loading) {
+  <p class="text-muted">Loading products...</p>
+  }
+
+  @if (empty) {
+  <p class="text-muted">No products yet. Migrate and seed the database, then refresh.</p>
+  }
+
+  @if (hasProducts) {
+  <div class="row g-3">
+    @for (id of productIds; track id) {
+    <div class="col-12 col-md-6 col-lg-4">
+      <article class="product-card">
+        <h2 class="product-card__title">
+          <a class="product-card__link" [attr.href]="detailHref(id)">{{ productName(id) }}</a>
+        </h2>
+        <p class="product-card__slug">{{ productSlug(id) }}</p>
+        @if (productDescription(id)) {
+        <p class="product-card__desc">{{ productDescription(id) }}</p>
+        }
+        <a class="product-card__cta" [attr.href]="detailHref(id)">View</a>
+      </article>
     </div>
+    }
+  </div>
   }
 </section>
