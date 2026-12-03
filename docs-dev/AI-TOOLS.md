@@ -105,7 +105,7 @@ API responses never return raw keys (`source` + optional last-4 hint / URL only)
 
 ## MCP server
 
-`make run-mcp` (stdio) and `make run-mcp-http` (Streamable HTTP on `/mcp`, default bind `127.0.0.1:8090`). House env: `MCP_HTTP`, `RUSTASHOP_MCP_ADDR`. Commit tools require `RUSTASHOP_MCP_ALLOW_COMMIT=1`. See `crates/rustashop-mcp/README.md`.
+`make run-mcp` (stdio) and `make run-mcp-http` (Streamable HTTP on `/mcp` and `/admin/mcp`, default bind `127.0.0.1:8090`). House env: `MCP_HTTP`, `RUSTASHOP_MCP_ADDR`, `RUSTASHOP_MCP_AUDIENCE`, `RUSTASHOP_MCP_HTTP_TOKEN` / `RUSTASHOP_MCP_REQUIRE_AUTH`. Commit tools require `RUSTASHOP_MCP_ALLOW_COMMIT=1`. Each catalog row carries `remote_mcp` / `webmcp` exposure flags. Full merchant contract: [MCP.md](MCP.md). Crate: `crates/rustashop-mcp/README.md`.
 
 ## Non-goals (v0)
 

@@ -21,10 +21,15 @@ use tower::ServiceExt;
 use crate::MCP_CRATE;
 #[cfg(test)]
 use crate::TOOLS;
+use crate::auth::{
+    HttpAuthConfig, McpAudience, bearer_from_authorization, clear_forwarded_bearer,
+    set_forwarded_bearer,
+};
 use crate::client::CommerceClient;
 use crate::tools::{
     AddCartLineInput, AdminListInput, CartLineRefInput, CreateCartInput, GetCartInput,
-    GetProductInput, ListProductsInput, PatchOrderStatusInput, PlaceOrderInput,
+    GetProductInput, ListProductsInput, PatchOrderStatusInput, PlaceOrderInput, ToolScope,
+    tool_by_name,
 };
 
 /// Default Streamable HTTP bind (`RUSTASHOP_MCP_ADDR` / `--listen`).
@@ -37,6 +42,7 @@ const MAX_MCP_BODY_BYTES: usize = 16 * 1024 * 1024;
 #[derive(Clone)]
 pub struct RustashopMcp {
     client: CommerceClient,
+    audience: McpAudience,
 }
 
 impl Default for RustashopMcp {
@@ -51,13 +57,53 @@ impl RustashopMcp {
     pub fn from_env() -> Self {
         Self {
             client: CommerceClient::from_env(),
+            audience: McpAudience::from_env(),
         }
     }
 
     /// Builds a server with an explicit commerce client (tests).
     #[must_use]
     pub const fn with_client(client: CommerceClient) -> Self {
-        Self { client }
+        Self {
+            client,
+            audience: McpAudience::All,
+        }
+    }
+
+    /// Restricts which scopes this process advertises/runs.
+    #[must_use]
+    pub const fn with_audience(mut self, audience: McpAudience) -> Self {
+        self.audience = audience;
+        self
+    }
+
+    fn refuse_audience(&self, tool_name: &str) -> Result<(), String> {
+        let Some(desc) = tool_by_name(tool_name) else {
+            return Ok(());
+        };
+        let ok = match self.audience {
+            McpAudience::All => true,
+            McpAudience::Shop => desc.scope == ToolScope::Shop,
+            McpAudience::Admin => desc.scope == ToolScope::Admin,
+        };
+        if ok {
+            Ok(())
+        } else {
+            Err(format!(
+                "tool `{tool_name}` is out of MCP audience ({:?})",
+                self.audience
+            ))
+        }
+    }
+
+    fn audit(tool_name: &str, phase: &str, ok: bool) {
+        tracing::info!(
+            target: "rustashop_mcp.audit",
+            tool = tool_name,
+            phase = phase,
+            ok = ok,
+            "mcp tool"
+        );
     }
 }
 
@@ -73,6 +119,24 @@ fn json_ok(value: &serde_json::Value) -> CallToolResult {
     text_ok(value.to_string())
 }
 
+async fn run_named_tool(
+    mcp: &RustashopMcp,
+    name: &str,
+    fut: impl std::future::Future<Output = Result<serde_json::Value, String>>,
+) -> Result<CallToolResult, McpError> {
+    if let Err(err) = mcp.refuse_audience(name) {
+        RustashopMcp::audit(name, "refused", false);
+        return Ok(text_err(err));
+    }
+    RustashopMcp::audit(name, "attempt", true);
+    let result = fut.await;
+    RustashopMcp::audit(name, "outcome", result.is_ok());
+    Ok(match result {
+        Ok(v) => json_ok(&v),
+        Err(err) => text_err(err),
+    })
+}
+
 #[tool_router]
 impl RustashopMcp {
     /// `list_products` - `GET /v1/products`.
@@ -81,10 +145,7 @@ impl RustashopMcp {
         &self,
         Parameters(input): Parameters<ListProductsInput>,
     ) -> Result<CallToolResult, McpError> {
-        Ok(match self.client.list_products(&input).await {
-            Ok(v) => json_ok(&v),
-            Err(err) => text_err(err),
-        })
+        run_named_tool(self, "list_products", self.client.list_products(&input)).await
     }
 
     /// `get_product` - `GET /v1/products/{id}`.
@@ -93,10 +154,7 @@ impl RustashopMcp {
         &self,
         Parameters(input): Parameters<GetProductInput>,
     ) -> Result<CallToolResult, McpError> {
-        Ok(match self.client.get_product(&input).await {
-            Ok(v) => json_ok(&v),
-            Err(err) => text_err(err),
-        })
+        run_named_tool(self, "get_product", self.client.get_product(&input)).await
     }
 
     /// `create_cart` - `POST /v1/carts`.
@@ -105,10 +163,7 @@ impl RustashopMcp {
         &self,
         Parameters(input): Parameters<CreateCartInput>,
     ) -> Result<CallToolResult, McpError> {
-        Ok(match self.client.create_cart(&input).await {
-            Ok(v) => json_ok(&v),
-            Err(err) => text_err(err),
-        })
+        run_named_tool(self, "create_cart", self.client.create_cart(&input)).await
     }
 
     /// `get_cart` - `GET /v1/carts/{id}`.
@@ -117,10 +172,7 @@ impl RustashopMcp {
         &self,
         Parameters(input): Parameters<GetCartInput>,
     ) -> Result<CallToolResult, McpError> {
-        Ok(match self.client.get_cart(&input).await {
-            Ok(v) => json_ok(&v),
-            Err(err) => text_err(err),
-        })
+        run_named_tool(self, "get_cart", self.client.get_cart(&input)).await
     }
 
     /// `add_cart_line` - `POST /v1/carts/{id}/lines`.
@@ -129,10 +181,7 @@ impl RustashopMcp {
         &self,
         Parameters(input): Parameters<AddCartLineInput>,
     ) -> Result<CallToolResult, McpError> {
-        Ok(match self.client.add_cart_line(&input).await {
-            Ok(v) => json_ok(&v),
-            Err(err) => text_err(err),
-        })
+        run_named_tool(self, "add_cart_line", self.client.add_cart_line(&input)).await
     }
 
     /// `update_cart_line` - `PATCH /v1/carts/{id}/lines/{line_id}`.
@@ -141,10 +190,12 @@ impl RustashopMcp {
         &self,
         Parameters(input): Parameters<CartLineRefInput>,
     ) -> Result<CallToolResult, McpError> {
-        Ok(match self.client.update_cart_line(&input).await {
-            Ok(v) => json_ok(&v),
-            Err(err) => text_err(err),
-        })
+        run_named_tool(
+            self,
+            "update_cart_line",
+            self.client.update_cart_line(&input),
+        )
+        .await
     }
 
     /// `delete_cart_line` - `DELETE /v1/carts/{id}/lines/{line_id}`.
@@ -153,10 +204,12 @@ impl RustashopMcp {
         &self,
         Parameters(input): Parameters<CartLineRefInput>,
     ) -> Result<CallToolResult, McpError> {
-        Ok(match self.client.delete_cart_line(&input).await {
-            Ok(v) => json_ok(&v),
-            Err(err) => text_err(err),
-        })
+        run_named_tool(
+            self,
+            "delete_cart_line",
+            self.client.delete_cart_line(&input),
+        )
+        .await
     }
 
     /// `place_order` - `POST /v1/checkout` (commit; gated).
@@ -165,10 +218,7 @@ impl RustashopMcp {
         &self,
         Parameters(input): Parameters<PlaceOrderInput>,
     ) -> Result<CallToolResult, McpError> {
-        Ok(match self.client.place_order(&input).await {
-            Ok(v) => json_ok(&v),
-            Err(err) => text_err(err),
-        })
+        run_named_tool(self, "place_order", self.client.place_order(&input)).await
     }
 
     /// `list_admin_products` - admin bearer.
@@ -177,10 +227,12 @@ impl RustashopMcp {
         &self,
         Parameters(input): Parameters<AdminListInput>,
     ) -> Result<CallToolResult, McpError> {
-        Ok(match self.client.list_admin_products(&input).await {
-            Ok(v) => json_ok(&v),
-            Err(err) => text_err(err),
-        })
+        run_named_tool(
+            self,
+            "list_admin_products",
+            self.client.list_admin_products(&input),
+        )
+        .await
     }
 
     /// `list_admin_orders` - admin bearer.
@@ -189,10 +241,12 @@ impl RustashopMcp {
         &self,
         Parameters(input): Parameters<AdminListInput>,
     ) -> Result<CallToolResult, McpError> {
-        Ok(match self.client.list_admin_orders(&input).await {
-            Ok(v) => json_ok(&v),
-            Err(err) => text_err(err),
-        })
+        run_named_tool(
+            self,
+            "list_admin_orders",
+            self.client.list_admin_orders(&input),
+        )
+        .await
     }
 
     /// `patch_order_status` - admin commit gate.
@@ -201,10 +255,12 @@ impl RustashopMcp {
         &self,
         Parameters(input): Parameters<PatchOrderStatusInput>,
     ) -> Result<CallToolResult, McpError> {
-        Ok(match self.client.patch_order_status(&input).await {
-            Ok(v) => json_ok(&v),
-            Err(err) => text_err(err),
-        })
+        run_named_tool(
+            self,
+            "patch_order_status",
+            self.client.patch_order_status(&input),
+        )
+        .await
     }
 }
 
@@ -225,12 +281,18 @@ fn streamable_service() -> McpStreamableService {
     )
 }
 
-/// Serenade async kernel that bridges `/mcp` to Streamable HTTP.
+fn is_mcp_path(path: &str) -> bool {
+    matches!(path, "/mcp" | "/mcp/" | "/admin/mcp" | "/admin/mcp/")
+}
+
+/// Serenade async kernel that bridges `/mcp` (and `/admin/mcp`) to Streamable HTTP.
 #[must_use]
 pub fn mcp_http_kernel() -> AsyncHttpKernel {
     let service = streamable_service();
+    let auth = HttpAuthConfig::from_env();
     AsyncHttpKernel::from_async_fn(move |request: &mut Request| {
         let mut service = service.clone();
+        let auth = auth.clone();
         let path = request.path().to_owned();
         let method = request.method();
         let query = request.query().map(str::to_owned);
@@ -241,18 +303,39 @@ pub fn mcp_http_kernel() -> AsyncHttpKernel {
             .collect();
         let body = request.body().to_vec();
         box_future(async move {
-            if path != "/mcp" && path != "/mcp/" {
+            if !is_mcp_path(&path) {
                 return Ok(Response::new(404).with_body(b"no handler".to_vec()));
             }
-            bridge_streamable(
+            let authorization = headers.iter().find_map(|(name, value)| {
+                if name.eq_ignore_ascii_case("authorization") {
+                    Some(value.as_str())
+                } else {
+                    None
+                }
+            });
+            if let Err(reason) = auth.check_authorization(authorization) {
+                return Ok(Response::new(401)
+                    .with_header("content-type", "text/plain")
+                    .with_body(reason.as_bytes().to_vec()));
+            }
+            // Normalize admin alias to /mcp for the rmcp Tower service.
+            let bridge_path = if path.starts_with("/admin/mcp") {
+                if path.ends_with('/') { "/mcp/" } else { "/mcp" }
+            } else {
+                path.as_str()
+            };
+            set_forwarded_bearer(bearer_from_authorization(authorization));
+            let response = bridge_streamable(
                 &mut service,
                 method,
-                &path,
+                bridge_path,
                 query.as_deref(),
                 &headers,
                 body,
             )
-            .await
+            .await;
+            clear_forwarded_bearer();
+            response
         })
     })
 }
@@ -357,7 +440,7 @@ impl ServerHandler for RustashopMcp {
                 env!("CARGO_PKG_VERSION"),
             ))
             .with_instructions(
-                "rustashop commerce MCP tools (catalog, cart, checkout, admin). Commit tools need RUSTASHOP_MCP_ALLOW_COMMIT=1. Proxies RUSTASHOP_API_BASE.",
+                "rustashop commerce MCP tools (catalog, cart, checkout, admin). Set RUSTASHOP_MCP_AUDIENCE=shop|admin|all. HTTP: RUSTASHOP_MCP_HTTP_TOKEN or RUSTASHOP_MCP_REQUIRE_AUTH. Commit tools need RUSTASHOP_MCP_ALLOW_COMMIT=1. Proxies RUSTASHOP_API_BASE; admin bearer is forwarded from Authorization when present.",
             )
     }
 }
@@ -478,6 +561,28 @@ mod tests {
         let info = RustashopMcp::default().get_info();
         assert_eq!(info.server_info.version, env!("CARGO_PKG_VERSION"));
         assert_eq!(info.server_info.name.as_str(), MCP_CRATE);
+    }
+
+    #[tokio::test]
+    async fn shop_audience_refuses_admin_tool() {
+        let mcp =
+            RustashopMcp::with_client(CommerceClient::new_for_test("http://127.0.0.1:9", false))
+                .with_audience(McpAudience::Shop);
+        let result = mcp
+            .call_list_admin_products(AdminListInput {
+                limit: None,
+                offset: None,
+            })
+            .await
+            .expect("tool result");
+        assert!(result.is_error.unwrap_or(false));
+    }
+
+    #[test]
+    fn mcp_paths_include_admin_alias() {
+        assert!(is_mcp_path("/mcp"));
+        assert!(is_mcp_path("/admin/mcp/"));
+        assert!(!is_mcp_path("/v1/products"));
     }
 
     #[tokio::test]

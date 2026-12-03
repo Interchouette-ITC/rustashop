@@ -5,6 +5,10 @@ expression: value
 [
   {
     "effect": "read",
+    "exposure": {
+      "remote_mcp": true,
+      "webmcp": true
+    },
     "human_approve_for_autonomous": false,
     "method": "GET",
     "name": "list_products",
@@ -14,6 +18,10 @@ expression: value
   },
   {
     "effect": "read",
+    "exposure": {
+      "remote_mcp": true,
+      "webmcp": true
+    },
     "human_approve_for_autonomous": false,
     "method": "GET",
     "name": "get_product",
@@ -23,6 +31,10 @@ expression: value
   },
   {
     "effect": "draft_write",
+    "exposure": {
+      "remote_mcp": true,
+      "webmcp": true
+    },
     "human_approve_for_autonomous": false,
     "method": "POST",
     "name": "create_cart",
@@ -32,6 +44,10 @@ expression: value
   },
   {
     "effect": "read",
+    "exposure": {
+      "remote_mcp": true,
+      "webmcp": true
+    },
     "human_approve_for_autonomous": false,
     "method": "GET",
     "name": "get_cart",
@@ -41,6 +57,10 @@ expression: value
   },
   {
     "effect": "draft_write",
+    "exposure": {
+      "remote_mcp": true,
+      "webmcp": true
+    },
     "human_approve_for_autonomous": false,
     "method": "POST",
     "name": "add_cart_line",
@@ -50,6 +70,10 @@ expression: value
   },
   {
     "effect": "draft_write",
+    "exposure": {
+      "remote_mcp": true,
+      "webmcp": true
+    },
     "human_approve_for_autonomous": false,
     "method": "PATCH",
     "name": "update_cart_line",
@@ -59,6 +83,10 @@ expression: value
   },
   {
     "effect": "draft_write",
+    "exposure": {
+      "remote_mcp": true,
+      "webmcp": true
+    },
     "human_approve_for_autonomous": false,
     "method": "DELETE",
     "name": "delete_cart_line",
@@ -68,6 +96,10 @@ expression: value
   },
   {
     "effect": "commit",
+    "exposure": {
+      "remote_mcp": true,
+      "webmcp": false
+    },
     "human_approve_for_autonomous": true,
     "method": "POST",
     "name": "place_order",
@@ -77,6 +109,10 @@ expression: value
   },
   {
     "effect": "read",
+    "exposure": {
+      "remote_mcp": true,
+      "webmcp": false
+    },
     "human_approve_for_autonomous": false,
     "method": "GET",
     "name": "list_admin_products",
@@ -86,6 +122,10 @@ expression: value
   },
   {
     "effect": "read",
+    "exposure": {
+      "remote_mcp": true,
+      "webmcp": false
+    },
     "human_approve_for_autonomous": false,
     "method": "GET",
     "name": "list_admin_orders",
@@ -95,6 +135,10 @@ expression: value
   },
   {
     "effect": "commit",
+    "exposure": {
+      "remote_mcp": true,
+      "webmcp": false
+    },
     "human_approve_for_autonomous": true,
     "method": "PATCH",
     "name": "patch_order_status",

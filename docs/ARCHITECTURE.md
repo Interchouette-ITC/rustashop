@@ -49,7 +49,7 @@ Serenade boots in the `rustashop` crate (`FrameworkBundle` + `RustashopBundle`, 
 | Surface | Framework | Owns |
 | --- | --- | --- |
 | Commerce API | **Serenade HttpKernel** (Actix listen adapter) + cart WebSocket | Catalog, cart, checkout, orders, admin REST; `GET /v1/carts/{id}/ws` push |
-| MCP / tools | **Axum** | Streamable MCP and narrow agent endpoints |
+| MCP / tools | **Axum** sidecar (`rustashop-mcp`) | Streamable MCP on `/mcp`; proxies Actix; see [`../docs-dev/MCP.md`](../docs-dev/MCP.md) |
 
 Both share domain and persist. OpenAPI is generated with **utoipa** (`/openapi.json`). Explorers mount via Serenade `serenade-openapi`. Regenerated file: `openapi/openapi.json` via `make openapi`. See [`API.md`](API.md).
 

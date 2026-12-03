@@ -2,4 +2,27 @@
   <h1 id="agents-heading" class="admin__title">Agents</h1>
   <p class="admin__tagline">{{ tagline }}</p>
   <p class="admin__tagline"><a [attr.href]="sandboxHref">Open Sandbox</a></p>
+
+  <section class="admin__panel" aria-labelledby="mcp-heading">
+    <h2 id="mcp-heading" class="admin__subtitle">Remote MCP</h2>
+    <p class="admin__tagline">
+      Point Claude, Cursor, or another MCP client at the shop or admin MCP URL. The sidecar
+      proxies the commerce API; set a bearer in production.
+    </p>
+    <dl class="admin__meta">
+      <dt>Local HTTP</dt>
+      <dd><code>{{ mcpUrl }}</code></dd>
+      <dt>Audience</dt>
+      <dd><code>RUSTASHOP_MCP_AUDIENCE=shop|admin|all</code></dd>
+      <dt>Auth</dt>
+      <dd><code>RUSTASHOP_MCP_HTTP_TOKEN</code> or <code>RUSTASHOP_MCP_REQUIRE_AUTH=1</code></dd>
+      <dt>Commits</dt>
+      <dd><code>RUSTASHOP_MCP_ALLOW_COMMIT=1</code> for checkout / order status</dd>
+    </dl>
+    <pre class="admin__code">{{ mcpSnippet }}</pre>
+    <p class="admin__tagline">
+      WebMCP (experimental): same-origin <code>/v1/webmcp.js</code> +
+      <code>/v1/webmcp/tools.json</code> on the shop API. Browser support is limited.
+    </p>
+  </section>
 </section>

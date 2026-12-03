@@ -12,6 +12,7 @@ Public contributor docs (`docs/ARCHITECTURE.md`, `docs/CONTRIBUTING.md`, …) li
 | [PERSISTENCE.md](PERSISTENCE.md)       | Parameterized queries, persist-param NUL hygiene, raw SQL gate                           |
 | [AI-NATIVE.md](AI-NATIVE.md)           | AI across API and UIs: discovery, agents, catalog, pricing, support, MCP                 |
 | [AI-TOOLS.md](AI-TOOLS.md)             | v0 commerce tool / function schema (MCP + in-app agents)                                 |
+| [MCP.md](MCP.md)                       | Merchant remote MCP + experimental WebMCP (sidecar, URLs, auth, proxy)                   |
 | [DOMAINS.md](DOMAINS.md)               | Product hostnames (`ai` / `io` / `dev` / `app`); scratch tip vs real domains             |
 | [UI-RENDERERS.md](UI-RENDERERS.md)     | Angular + Leptos/rangular shops; Tauri webview; GPUI ops + POS natives                   |
 | [WASM-LAYERS.md](WASM-LAYERS.md)       | Storefront Wasm vs plugin Component Model vs sandbox runtimes                            |

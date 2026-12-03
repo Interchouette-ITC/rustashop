@@ -37,32 +37,34 @@ rust-version = "1.100.0"
 rustashop = { path = "crates/rustashop", version = "0.1.0" }
 rustashop-jobs = { path = "crates/rustashop-jobs", version = "0.1.0" }
 rustashop-domain = { path = "crates/rustashop-domain", version = "0.1.0" }
-serenade-console = { git = "https://github.com/Interchouette-ITC/Serenade.git", branch = "dev" }
+serenade-console = { version = "1.0.0" }
 rustashop-persist = { path = "crates/rustashop-persist", version = "0.1.0", default-features = false }
 rustashop-persist-sqlx = { path = "crates/rustashop-persist-sqlx", version = "0.1.0" }
 rustashop-persist-seaorm = { path = "crates/rustashop-persist-seaorm", version = "0.1.0" }
-serenade-contracts = { git = "https://github.com/Interchouette-ITC/Serenade.git", branch = "dev" }
-serenade-kernel = { git = "https://github.com/Interchouette-ITC/Serenade.git", branch = "dev" }
-serenade-bundle = { git = "https://github.com/Interchouette-ITC/Serenade.git", branch = "dev" }
-serenade-config = { git = "https://github.com/Interchouette-ITC/Serenade.git", branch = "dev" }
-serenade-di = { git = "https://github.com/Interchouette-ITC/Serenade.git", branch = "dev" }
-serenade-http = { git = "https://github.com/Interchouette-ITC/Serenade.git", branch = "dev" }
-serenade-http-actix = { git = "https://github.com/Interchouette-ITC/Serenade.git", branch = "dev" }
-serenade-http-axum = { git = "https://github.com/Interchouette-ITC/Serenade.git", branch = "dev" }
-serenade-openapi = { git = "https://github.com/Interchouette-ITC/Serenade.git", branch = "dev" }
-serenade-observability = { git = "https://github.com/Interchouette-ITC/Serenade.git", branch = "dev" }
-serenade-security = { git = "https://github.com/Interchouette-ITC/Serenade.git", branch = "dev" }
-serenade-session = { git = "https://github.com/Interchouette-ITC/Serenade.git", branch = "dev" }
-serenade-messenger = { git = "https://github.com/Interchouette-ITC/Serenade.git", branch = "dev" }
-serenade-cache = { git = "https://github.com/Interchouette-ITC/Serenade.git", branch = "dev" }
-serenade-rate-limiter = { git = "https://github.com/Interchouette-ITC/Serenade.git", branch = "dev" }
-serenade-mailer = { git = "https://github.com/Interchouette-ITC/Serenade.git", branch = "dev" }
-serenade-validator = { git = "https://github.com/Interchouette-ITC/Serenade.git", branch = "dev" }
-serenade-string = { git = "https://github.com/Interchouette-ITC/Serenade.git", branch = "dev" }
-serenade-workflow = { git = "https://github.com/Interchouette-ITC/Serenade.git", branch = "dev" }
-serenade-component-host = { git = "https://github.com/Interchouette-ITC/Serenade.git", branch = "dev" }
-serenade-sandbox = { git = "https://github.com/Interchouette-ITC/Serenade.git", branch = "dev" }
-serenade-view = { git = "https://github.com/Interchouette-ITC/Serenade.git", branch = "dev" }
+serenade-contracts = { version = "1.0.0" }
+serenade-kernel = { version = "1.0.0" }
+serenade-bundle = { version = "1.0.0" }
+serenade-config = { version = "1.0.0" }
+serenade-di = { version = "1.0.0" }
+serenade-http = { version = "1.0.0" }
+serenade-http-actix = { version = "1.0.0" }
+serenade-http-axum = { version = "1.0.0" }
+serenade-openapi = { version = "1.0.0" }
+# Not on crates.io yet (new crate); switch to `version = "1.0.0"` after publish.
+serenade-mcp = { path = "../serenade/crates/serenade-mcp", version = "1.0.0" }
+serenade-observability = { version = "1.0.0" }
+serenade-security = { version = "1.0.0" }
+serenade-session = { version = "1.0.0" }
+serenade-messenger = { version = "1.0.0" }
+serenade-cache = { version = "1.0.0" }
+serenade-rate-limiter = { version = "1.0.0" }
+serenade-mailer = { version = "1.0.0" }
+serenade-validator = { version = "1.0.0" }
+serenade-string = { version = "1.0.0" }
+serenade-workflow = { version = "1.0.0" }
+serenade-component-host = { version = "1.0.0" }
+serenade-sandbox = { version = "1.0.0" }
+serenade-view = { version = "1.0.0" }
 actix-web = "4"
 actix-files = "0.7"
 actix-ws = "0.4"

@@ -24,10 +24,21 @@ impl Host for AgentsPageHost {
     fn get(&self, name: &str) -> Option<Value> {
         match name {
             "tagline" => Some(Value::Str(
-                "Operator AI tools and providers. Full panel grows with the shared template."
+                "Operator AI tools, MCP connect, and providers. Shared template with the Angular admin."
                     .to_owned(),
             )),
             "sandboxHref" => Some(Value::Str("/sandbox".to_owned())),
+            "mcpUrl" => Some(Value::Str("http://127.0.0.1:8090/mcp".to_owned())),
+            "mcpSnippet" => Some(Value::Str(
+                r#"{
+  "mcpServers": {
+    "rustashop": {
+      "url": "http://127.0.0.1:8090/mcp"
+    }
+  }
+}"#
+                .to_owned(),
+            )),
             _ => None,
         }
     }

@@ -15,9 +15,7 @@ gloo-net = { version = "0.8.0", features = ["http", "json"] }
 leptos = { version = "0.8", features = ["csr"] }
 leptos_router = "0.8"
 rangular = { version = "1.1.0" }
-serenade-view = { git = "https://github.com/Interchouette-ITC/Serenade.git", branch = "dev", features = [
-  "leptos-client",
-] }
+serenade-view = { version = "1.0.0", features = ["leptos-client"] }
 js-sys = "0.3"
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.151"

@@ -28,7 +28,7 @@ A **split stack**: a full **Actix-web** kernel for the product API, and a lighte
 
 The MCP layer **reuses domain capabilities** from the kernel (HTTP internal calls and/or shared `domain` crates). It does not reimplement catalog, cart, or checkout.
 
-Crate layout today: `domain`, `persist`, **`api`** (Actix), **`mcp`** (Axum), **`extensions`** (WIT), **`sandbox`** (Wasmer). Room remains for a dedicated `realtime` crate when that surface grows.
+Crate layout today: `domain`, `persist`, **`api`** (Actix), **`mcp`** (Axum sidecar + rmcp), **`extensions`** (WIT), **`sandbox`** (Wasmer). Room remains for a dedicated `realtime` crate when that surface grows. Merchant MCP/WebMCP contract: [MCP.md](MCP.md).
 
 ## Two contracts, one domain
 

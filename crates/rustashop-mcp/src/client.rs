@@ -106,10 +106,14 @@ impl CommerceClient {
         Self::json_body(resp).await
     }
 
+    fn admin_bearer(&self) -> Option<String> {
+        crate::auth::forwarded_bearer().or_else(|| self.admin_token.clone())
+    }
+
     async fn get_json_admin(&self, path: &str) -> Result<serde_json::Value, String> {
         let url = format!("{}{path}", self.base);
         let mut req = self.http.get(&url);
-        if let Some(token) = &self.admin_token {
+        if let Some(token) = self.admin_bearer() {
             req = req.bearer_auth(token);
         }
         let resp = req.send().await.map_err(|err| err.to_string())?;
@@ -126,7 +130,7 @@ impl CommerceClient {
     ) -> Result<serde_json::Value, String> {
         let url = format!("{}{path}", self.base);
         let mut req = self.http.request(method, &url);
-        if admin && let Some(token) = &self.admin_token {
+        if admin && let Some(token) = self.admin_bearer() {
             req = req.bearer_auth(token);
         }
         if let Some(key) = idempotency {
