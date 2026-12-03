@@ -14,8 +14,9 @@ members = [
     "crates/rustashop-mcp",
 ]
 exclude = [
-    "shops/leptos-rangular",
-    "admin/leptos-rangular",
+    "shops/serenade",
+    "shops/serenade/ssg",
+    "admin/serenade",
     "templates/shop/default",
     "templates/admin/default",
     "extensions/fixtures/pricing-adjust",

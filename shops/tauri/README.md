@@ -1,6 +1,6 @@
 # rustashop-shop-tauri
 
-Tauri 2 customer shop shell: native menu + webview loading `shops/leptos-rangular`.
+Tauri 2 customer shop shell: native menu + webview loading `shops/serenade`.
 
 Merchants can offer this installable desktop shop; the UI is the same Leptos+rangular storefront (browse → cart → checkout + cart WebSocket) pointed at that merchant’s Commerce API.
 
@@ -13,7 +13,7 @@ make shop-tauri            # Trunk serve + debug Tauri window
 make build-shop-tauri      # Trunk release + release binary (no open)
 ```
 
-Browser path stays `make shop-leptos-rangular` (port 4181).
+Browser path stays `make shop-serenade` (port 4181).
 
 ### API base
 

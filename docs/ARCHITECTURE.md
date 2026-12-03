@@ -22,7 +22,7 @@ sqlx        seaorm
 PostgreSQL
 ```
 
-Shop markup/SCSS: `templates/shop/default/`. Hosts: `shops/angular`, `shops/leptos-rangular`.
+Shop markup/SCSS: `templates/shop/default/`. Hosts: `shops/angular`, `shops/serenade`.
 Admin markup/SCSS: `templates/admin/default/`. Host: `admin/angular`.
 Kinds (`shop` | `admin`) must not be mixed; see [`../templates/README.md`](../templates/README.md).
 
@@ -95,7 +95,7 @@ Wasm roles (UI wasm vs plugins vs sandbox): [`docs-dev/WASM-LAYERS.md`](../docs-
 | Host API | `make db-up && make db-migrate && make run-api` |
 | Angular shop | `make shop-angular` (port `4242`) |
 | Angular admin | `make admin-angular` (port `4250`) |
-| Leptos shop | `make shop-leptos-rangular` (port `4181`) |
+| Leptos shop | `make shop-serenade` (port `4181`) |
 
 Do not bind `8080` twice. Details: [`CONTRIBUTING.md`](CONTRIBUTING.md).
 

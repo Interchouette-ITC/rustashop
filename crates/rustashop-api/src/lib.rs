@@ -33,6 +33,9 @@ pub mod sandbox_messenger;
 mod sandbox_realtime;
 mod sandbox_ws;
 mod session_http;
+mod shop_mode;
+#[cfg(feature = "shop-universal")]
+mod shop_universal;
 
 use actix_web::web;
 
@@ -83,6 +86,11 @@ pub use sandbox_jobs::{
     list_sandbox_audit,
 };
 pub use sandbox_realtime::SandboxJobHub;
+pub use shop_mode::{SHOP_MODE_ENV, ShopMode, shop_mode_from_env};
+#[cfg(feature = "shop-universal")]
+pub use shop_universal::{
+    SHOP_DIST_ENV, ShopUniversalState, configure_shop_universal, shop_asset, shop_dist_dir,
+};
 
 /// Default bind address when `RUSTASHOP_BIND` is unset.
 pub const DEFAULT_BIND: &str = "127.0.0.1:8080";
@@ -242,6 +250,8 @@ mod tests {
             sandbox_hub: web::Data::new(SandboxJobHub::new()),
             admin_auth: web::Data::new(AdminAuthConfig::from_token("")),
             admin_prefix: DEFAULT_ADMIN_API_PREFIX.to_owned(),
+            #[cfg(feature = "shop-universal")]
+            shop_universal: None,
         }))
         .await;
         for uri in [

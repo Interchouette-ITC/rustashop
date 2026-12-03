@@ -61,7 +61,7 @@ make coverage-js      # Vitest lcov for shop, admin, install
 | `make doc` | rustdoc (`-D warnings`) |
 | `make shop-angular` | serve Angular shop (`shops/angular`, port 4242) |
 | `make admin-angular` | serve Angular admin (`admin/angular`, port 4250) |
-| `make shop-leptos-rangular` | serve Leptos+rangular shop (`shops/leptos-rangular`, port 4181) |
+| `make shop-serenade` | serve Leptos+rangular shop (`shops/serenade`, port 4181) |
 | `make run-api` | Actix API on host (`RUSTASHOP_BIND`, default `127.0.0.1:8080`) |
 | `make db-up` | Postgres only via compose |
 | `make stack-up` | Postgres + migrate + API image |

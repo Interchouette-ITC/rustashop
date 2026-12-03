@@ -1,6 +1,6 @@
 # rustashop-admin-tauri
 
-Tauri 2 operator shell: native menu + webview loading `admin/leptos-rangular`.
+Tauri 2 operator shell: native menu + webview loading `admin/serenade`.
 
 ## Run
 
@@ -11,7 +11,7 @@ make admin-tauri          # Trunk serve + debug Tauri window
 make build-admin-tauri    # Trunk release + release binary (no open)
 ```
 
-Browser path stays `make admin-leptos-rangular` (port 4251). Desktop reuses the same wasm.
+Browser path stays `make admin-serenade` (port 4251). Desktop reuses the same wasm.
 
 ### API base
 

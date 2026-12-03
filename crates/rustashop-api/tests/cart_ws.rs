@@ -40,6 +40,8 @@ async fn cart_line_add_pushes_ws_event() {
             sandbox_hub: web::Data::new(SandboxJobHub::new()),
             admin_auth: web::Data::new(AdminAuthConfig::from_token("")),
             admin_prefix: DEFAULT_ADMIN_API_PREFIX.to_owned(),
+            #[cfg(feature = "shop-universal")]
+            shop_universal: None,
         },
     )
     .expect("bind");

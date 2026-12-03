@@ -22,6 +22,6 @@ Default ids today: `shop/default`, `admin/default`. Template **id** is renameabl
 | `templates/shop/default`  | `@rustashop/template-shop-default`  | `rustashop-template-shop-default`  |
 | `templates/admin/default` | `@rustashop/template-admin-default` | `rustashop-template-admin-default` |
 
-Shop and admin Cargo template crates are path-deps for the Leptos hosts (`shops/leptos-rangular`, `admin/leptos-rangular`) as well as inputs for Angular emit. Both kinds own `head.html` for client-managed document head on track B (`rangular-build` + ManagedHead).
+Shop and admin Cargo template crates are path-deps for the Leptos hosts (`shops/serenade`, `admin/serenade`) as well as inputs for Angular emit. Both kinds own `head.html` for client-managed document head on track B (`rangular-build` + ManagedHead).
 
 Do not put admin panels under `templates/shop/`, or shop chrome under `templates/admin/`.

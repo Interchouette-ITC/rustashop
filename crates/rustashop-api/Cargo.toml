@@ -29,6 +29,8 @@ openapi-ui = ["serenade-openapi/actix"]
 otel = ["serenade-observability/otel"]
 ## Durable sandbox job queue via Redis (`RUSTASHOP_MESSENGER_REDIS_URL`).
 messenger-redis = ["serenade-messenger/redis", "rustashop-jobs/redis"]
+## Universal FO: request-time shop HTML + Trunk assets (`RUSTASHOP_SHOP_MODE=universal`).
+shop-universal = ["dep:shop_serenade_html", "dep:serenade-view", "dep:anyhow"]
 persist-sqlx = [
     "rustashop-persist/persist-sqlx",
     "dep:rustashop-persist-sqlx",
@@ -44,6 +46,7 @@ persist-seaorm = [
 actix-web = { workspace = true }
 actix-files = { workspace = true }
 actix-ws = { workspace = true }
+anyhow = { workspace = true, optional = true }
 getrandom = "0.4.3"
 rustashop = { workspace = true }
 rustashop-domain = { workspace = true }
@@ -68,6 +71,8 @@ serenade-cache = { workspace = true }
 serenade-rate-limiter = { workspace = true }
 serenade-mailer = { workspace = true }
 serenade-validator = { workspace = true }
+serenade-view = { workspace = true, optional = true }
+shop_serenade_html = { path = "../../shops/serenade/ssg", package = "shop-serenade-ssg", optional = true }
 sqlx = { workspace = true, optional = true }
 thiserror = { workspace = true }
 tokio = { workspace = true }

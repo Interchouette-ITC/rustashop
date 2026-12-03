@@ -33,7 +33,7 @@ AI is on the product map (discovery, shopping agents, catalog assist, pricing, s
 | **Persistence**  | Postgres; SQLx default, SeaORM feature path; Docker compose                                                                                                                              |
 | **Templates**    | `templates/shop/default/` (shops) and `templates/admin/default/` (operator BO)                                                                                                           |
 | **UI A**         | `shops/angular` - Angular storefront (catalog, cart, checkout)                                                                                                                           |
-| **UI B**         | `shops/leptos-rangular` - Leptos + rangular (catalog, product, cart)                                                                                                                     |
+| **UI B**         | `shops/serenade` - Leptos + rangular (catalog, product, cart)                                                                                                                     |
 | **Admin**        | `admin/angular` - Angular sample BO (orders table + status PATCH; bearer token)                                                                                                          |
 | **Framework**    | [Serenade](https://github.com/Interchouette-ITC/Serenade) kernel boot in `rustashop` ([#49](https://github.com/Interchouette-ITC/rustashop/issues/49)); Actix still serves commerce HTTP |
 
@@ -67,7 +67,7 @@ make shop-angular            # http://127.0.0.1:4242/
 make admin-angular           # http://127.0.0.1:4250/ (paste RUSTASHOP_ADMIN_API_TOKEN)
 make install-ui              # build install/ Vite+Vue → install/dist (API serves /install when present)
 make install-cli             # write DATABASE_URL + opaque admin prefix/token into .env; then `mv install install.off`
-make shop-leptos-rangular    # http://127.0.0.1:4181/
+make shop-serenade    # http://127.0.0.1:4181/
 ```
 
 Designers edit `templates/shop/default/` (shop) and `templates/admin/default/` (admin). Do not
