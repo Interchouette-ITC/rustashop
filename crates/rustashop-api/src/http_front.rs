@@ -27,7 +27,9 @@ use crate::catalog_cache::CatalogCache;
 use crate::checkout::{idempotency_key_from_headers, place_order_response};
 use crate::error::{ApiError, api_error_json_response};
 use crate::health::health_json_body;
-use crate::install_routes::{install_complete_response, install_status_response};
+use crate::install_routes::{
+    install_check_db_response, install_complete_response, install_status_response,
+};
 use crate::model_providers::{
     list_ai_providers_catalog_response, list_ai_providers_response, test_ai_provider_response,
 };
@@ -67,6 +69,7 @@ const LIST_AI_PROVIDERS_ROUTE: &str = "list_ai_providers";
 const LIST_AI_PROVIDERS_CATALOG_ROUTE: &str = "list_ai_providers_catalog";
 const TEST_AI_PROVIDER_ROUTE: &str = "test_ai_provider";
 const INSTALL_STATUS_ROUTE: &str = "install_status";
+const INSTALL_CHECK_DB_ROUTE: &str = "install_check_db";
 const INSTALL_COMPLETE_ROUTE: &str = "install_complete";
 const INSTALL_FORM_GET_ROUTE: &str = "install_form_get";
 const INSTALL_FORM_POST_ROUTE: &str = "install_form_post";
@@ -359,6 +362,9 @@ async fn dispatch_operator_route(
             test_ai_provider_response(&config.admin_auth, input.bearer, input.body)
         }
         INSTALL_STATUS_ROUTE => install_status_response(config.install_root.as_deref()),
+        INSTALL_CHECK_DB_ROUTE => {
+            install_check_db_response(config.install_root.as_deref(), input.body).await
+        }
         INSTALL_COMPLETE_ROUTE => {
             install_complete_response(config.install_root.as_deref(), input.body)
         }
@@ -853,6 +859,13 @@ fn add_install_and_session_routes(collection: &mut RouteCollection) {
         .expect("install status route");
     collection
         .add(Route::with_method(
+            INSTALL_CHECK_DB_ROUTE,
+            "/install/api/check-db",
+            Method::Post,
+        ))
+        .expect("install check-db route");
+    collection
+        .add(Route::with_method(
             INSTALL_COMPLETE_ROUTE,
             "/install/api/complete",
             Method::Post,
@@ -1081,6 +1094,10 @@ pub fn configure_serenade_front(cfg: &mut actix_web::web::ServiceConfig, admin_p
         .route(
             "/install/api/status",
             actix_web::web::get().to(serenade_dispatch),
+        )
+        .route(
+            "/install/api/check-db",
+            actix_web::web::post().to(serenade_dispatch),
         )
         .route(
             "/install/api/complete",
@@ -1339,6 +1356,47 @@ mod tests {
             .uri("/install/api/status")
             .to_request();
         assert_eq!(actix_test::call_service(&app, req).await.status(), 404);
+    }
+
+    #[actix_web::test]
+    async fn install_check_db_via_serenade_kernel() {
+        use std::fs;
+
+        use crate::install_fs::install_dist_index;
+
+        let dir = std::env::temp_dir().join(format!(
+            "rustashop-http-check-db-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).expect("tmpdir");
+        let index = install_dist_index(&dir);
+        fs::create_dir_all(index.parent().expect("parent")).expect("mkdir");
+        fs::write(&index, "<!doctype html>").expect("write");
+
+        let kernel = web::Data::new(commerce_http_kernel(CommerceFrontConfig {
+            install_root: Some(dir.clone()),
+            ..CommerceFrontConfig::test_default()
+        }));
+        let app = actix_test::init_service(
+            App::new()
+                .app_data(kernel)
+                .configure(|cfg| configure_serenade_front(cfg, DEFAULT_ADMIN_API_PREFIX)),
+        )
+        .await;
+        let req = actix_test::TestRequest::post()
+            .uri("/install/api/check-db")
+            .set_json(serde_json::json!({ "database_url": "mysql://x" }))
+            .to_request();
+        let resp = actix_test::call_service(&app, req).await;
+        assert_eq!(resp.status(), 400);
+        let body: serde_json::Value = actix_test::read_body_json(resp).await;
+        assert_eq!(body["success"], false);
+        let _ = fs::remove_dir_all(&dir);
     }
 
     #[actix_web::test]
