@@ -219,8 +219,8 @@ async fn sandbox_job_ws_rejects_bad_token() {
         sandbox_hub: web::Data::new(hub),
         admin_auth: web::Data::new(auth),
         admin_prefix: DEFAULT_ADMIN_API_PREFIX.to_owned(),
-            #[cfg(feature = "shop-universal")]
-            shop_universal: None,
+        #[cfg(feature = "shop-universal")]
+        shop_universal: None,
     }))
     .await;
 

@@ -25,8 +25,8 @@ fn listen_data(
         sandbox_hub: web::Data::new(SandboxJobHub::new()),
         admin_auth: web::Data::new(AdminAuthConfig::from_token("")),
         admin_prefix: DEFAULT_ADMIN_API_PREFIX.to_owned(),
-            #[cfg(feature = "shop-universal")]
-            shop_universal: None,
+        #[cfg(feature = "shop-universal")]
+        shop_universal: None,
     }
 }
 

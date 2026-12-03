@@ -187,9 +187,9 @@ async fn run() -> std::io::Result<()> {
         Some(ShopMode::Ssg) => info!(
             "shop mode: ssg ({SHOP_MODE_ENV}=ssg) - FO HTML from make shop-ssg; API JSON only here"
         ),
-        Some(ShopMode::Universal) => info!(
-            "shop mode: universal ({SHOP_MODE_ENV}=universal) - FO HTML from this process"
-        ),
+        Some(ShopMode::Universal) => {
+            info!("shop mode: universal ({SHOP_MODE_ENV}=universal) - FO HTML from this process")
+        }
         None => info!("shop mode: unset ({SHOP_MODE_ENV}) - API JSON only"),
     }
 

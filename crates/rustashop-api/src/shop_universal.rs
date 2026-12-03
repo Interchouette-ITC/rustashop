@@ -6,8 +6,8 @@ use std::sync::Arc;
 use actix_files::NamedFile;
 use actix_web::{HttpRequest, HttpResponse, web};
 use rustashop_domain::ProductRepository;
-use serenade_contracts::PageRequest;
 use rustashop_persist::CatalogRepository;
+use serenade_contracts::PageRequest;
 use shop_serenade_html::{
     Money, Product, ProductDetail, ProductVariant, Site, cart_page, catalog_page, discover_page,
     initialize, product_page,

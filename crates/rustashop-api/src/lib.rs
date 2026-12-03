@@ -19,9 +19,6 @@ mod install_fs;
 mod install_routes;
 mod listen_app;
 mod model_providers;
-mod shop_mode;
-#[cfg(feature = "shop-universal")]
-mod shop_universal;
 mod openapi;
 pub mod order_mail;
 mod order_ws;
@@ -36,6 +33,9 @@ pub mod sandbox_messenger;
 mod sandbox_realtime;
 mod sandbox_ws;
 mod session_http;
+mod shop_mode;
+#[cfg(feature = "shop-universal")]
+mod shop_universal;
 
 use actix_web::web;
 
@@ -66,11 +66,6 @@ pub use install_fs::{
     INSTALL_DIR_NAME, INSTALL_OFF_DIR_NAME, ROOT_ENV, install_artefacts_present, shop_root,
 };
 pub use listen_app::{BoundCommerce, CommerceListenData, bind_commerce_server, commerce_app};
-pub use shop_mode::{SHOP_MODE_ENV, ShopMode, shop_mode_from_env};
-#[cfg(feature = "shop-universal")]
-pub use shop_universal::{
-    SHOP_DIST_ENV, ShopUniversalState, configure_shop_universal, shop_asset, shop_dist_dir,
-};
 pub use model_providers::{
     AiCredentialSource, AiProviderCatalogItem, AiProviderStatus, AiProviderTestRequest,
     AiProviderTestResponse, AiProvidersCatalogResponse, AiProvidersStatusResponse,
@@ -91,6 +86,11 @@ pub use sandbox_jobs::{
     list_sandbox_audit,
 };
 pub use sandbox_realtime::SandboxJobHub;
+pub use shop_mode::{SHOP_MODE_ENV, ShopMode, shop_mode_from_env};
+#[cfg(feature = "shop-universal")]
+pub use shop_universal::{
+    SHOP_DIST_ENV, ShopUniversalState, configure_shop_universal, shop_asset, shop_dist_dir,
+};
 
 /// Default bind address when `RUSTASHOP_BIND` is unset.
 pub const DEFAULT_BIND: &str = "127.0.0.1:8080";
