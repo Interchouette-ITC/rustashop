@@ -1,14 +1,25 @@
+use std::collections::HashMap;
+
 use leptos::prelude::*;
+use rangular::aot::HostCell;
+use rangular::host::{Host, HostError, Value};
 
 use crate::api::{self, Product};
-use crate::components::ProductCardPanel;
+use crate::head::HeadCtx;
 
-/// Catalog from `GET /v1/products` (shared API with Angular).
+include!(concat!(env!("OUT_DIR"), "/rangular/product_list_view.rs"));
+
+/// Catalog from `GET /v1/products` (shared `product_list` template).
 #[component]
 pub fn CatalogPage() -> impl IntoView {
+    let head = HeadCtx::expect();
     let products = RwSignal::new(Vec::<Product>::new());
     let loading = RwSignal::new(true);
     let error = RwSignal::new(None::<String>);
+
+    Effect::new(move |_| {
+        head.set_catalog();
+    });
 
     Effect::new(move |_| {
         leptos::task::spawn_local(async move {
@@ -27,50 +38,64 @@ pub fn CatalogPage() -> impl IntoView {
         });
     });
 
-    view! {
-        <section class="shop" aria-labelledby="catalog-heading">
-            <header class="shop__hero">
-                <h1 id="catalog-heading" class="shop__title">"Catalog"</h1>
-                <p class="shop__tagline">"Seeded demo products from the Commerce API."</p>
-            </header>
-            {move || catalog_body(error.get(), loading.get(), products.get())}
-        </section>
+    move || {
+        product_list_view(HostCell::new(ProductListHost {
+            products: products.get(),
+            loading: loading.get(),
+            error: error.get(),
+        }))
     }
 }
 
-fn catalog_body(error: Option<String>, loading: bool, products: Vec<Product>) -> AnyView {
-    if let Some(message) = error {
-        return view! { <p class="shop__error" role="alert">{message}</p> }.into_any();
+struct ProductListHost {
+    products: Vec<Product>,
+    loading: bool,
+    error: Option<String>,
+}
+
+impl ProductListHost {
+    fn by_id(&self) -> HashMap<&str, &Product> {
+        self.products
+            .iter()
+            .map(|product| (product.id.as_str(), product))
+            .collect()
     }
-    if loading {
-        return view! { <p class="shop__tagline">"Loading products…"</p> }.into_any();
+
+    fn product_field(&self, id: &str, field: fn(&Product) -> String) -> Value {
+        Value::Str(self.by_id().get(id).map_or_default(|product| field(product)))
     }
-    if products.is_empty() {
-        return view! {
-            <p class="shop__tagline">
-                "No products yet. Migrate and seed the database, then refresh."
-            </p>
+}
+
+impl Host for ProductListHost {
+    fn get(&self, name: &str) -> Option<Value> {
+        match name {
+            "hasError" => Some(Value::Bool(self.error.is_some())),
+            "errorMessage" => Some(Value::Str(self.error.clone().unwrap_or_default())),
+            "loading" => Some(Value::Bool(self.loading)),
+            "empty" => Some(Value::Bool(
+                !self.loading && self.error.is_none() && self.products.is_empty(),
+            )),
+            "hasProducts" => Some(Value::Bool(!self.products.is_empty())),
+            "productIds" => Some(Value::List(
+                self.products
+                    .iter()
+                    .map(|product| Value::Str(product.id.clone()))
+                    .collect(),
+            )),
+            _ => None,
         }
-        .into_any();
     }
-    view! {
-        <div class="shop__catalog">
-            <For
-                each=move || products.clone()
-                key=|product| product.id.clone()
-                children=move |product| {
-                    let href = format!("/products/{}", product.id);
-                    view! {
-                        <ProductCardPanel
-                            name=product.name
-                            slug=product.slug
-                            description=product.description
-                            href=href
-                        />
-                    }
-                }
-            />
-        </div>
+
+    fn call(&mut self, name: &str, args: &[Value]) -> Result<Value, HostError> {
+        let id = args.first().and_then(Value::as_str).unwrap_or("");
+        Ok(match name {
+            "detailHref" => Value::Str(format!("/products/{id}")),
+            "productName" => self.product_field(id, |product| product.name.clone()),
+            "productSlug" => self.product_field(id, |product| product.slug.clone()),
+            "productDescription" => self.product_field(id, |product| {
+                product.description.clone().unwrap_or_default()
+            }),
+            _ => return Err(HostError::UnknownMember(name.to_owned())),
+        })
     }
-    .into_any()
 }

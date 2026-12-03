@@ -26,6 +26,10 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       code: ${{ steps.filter.outputs.code }}
+      shop_tauri: ${{ steps.filter.outputs.shop_tauri }}
+      admin_tauri: ${{ steps.filter.outputs.admin_tauri }}
+      ops_gpui: ${{ steps.filter.outputs.ops_gpui }}
+      pos_gpui: ${{ steps.filter.outputs.pos_gpui }}
     steps:
       - uses: actions/checkout@v7
       - uses: dorny/paths-filter@v4
@@ -35,6 +39,15 @@ jobs:
             code:
               - "**"
               - "!**/*.md"
+            # Desktop shells: PR only when that tree changes; push to `dev` still runs all four.
+            shop_tauri:
+              - shops/tauri/**
+            admin_tauri:
+              - admin/tauri/**
+            ops_gpui:
+              - ops/gpui/**
+            pos_gpui:
+              - pos/gpui/**
 
   lint:
     name: fmt · clippy
@@ -295,27 +308,29 @@ jobs:
     needs: changes
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    env:
+      RUN_ADMIN_TAURI: ${{ (github.event_name == 'push' && needs.changes.outputs.code == 'true') || needs.changes.outputs.admin_tauri == 'true' }}
     steps:
       - uses: actions/checkout@v7
-      - name: Markdown-only
-        if: needs.changes.outputs.code != 'true'
-        run: echo "markdown-only; skipping admin-tauri"
+      - name: Skip (no admin/tauri paths on this PR)
+        if: env.RUN_ADMIN_TAURI != 'true'
+        run: echo "skipping admin-tauri (PR without admin/tauri paths; still runs on push to dev)"
       - uses: dtolnay/rust-toolchain@stable
-        if: needs.changes.outputs.code == 'true'
+        if: env.RUN_ADMIN_TAURI == 'true'
       - name: Install WebKitGTK (Tauri Linux)
-        if: needs.changes.outputs.code == 'true'
+        if: env.RUN_ADMIN_TAURI == 'true'
         run: |
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf
       - uses: Swatinem/rust-cache@v2
-        if: needs.changes.outputs.code == 'true'
+        if: env.RUN_ADMIN_TAURI == 'true'
         with:
           workspaces: admin/tauri
       - name: Check
-        if: needs.changes.outputs.code == 'true'
+        if: env.RUN_ADMIN_TAURI == 'true'
         run: make test-admin-tauri
       - name: Clippy
-        if: needs.changes.outputs.code == 'true'
+        if: env.RUN_ADMIN_TAURI == 'true'
         run: make lint-admin-tauri
 
   shop-tauri:
@@ -323,27 +338,29 @@ jobs:
     needs: changes
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    env:
+      RUN_SHOP_TAURI: ${{ (github.event_name == 'push' && needs.changes.outputs.code == 'true') || needs.changes.outputs.shop_tauri == 'true' }}
     steps:
       - uses: actions/checkout@v7
-      - name: Markdown-only
-        if: needs.changes.outputs.code != 'true'
-        run: echo "markdown-only; skipping shop-tauri"
+      - name: Skip (no shops/tauri paths on this PR)
+        if: env.RUN_SHOP_TAURI != 'true'
+        run: echo "skipping shop-tauri (PR without shops/tauri paths; still runs on push to dev)"
       - uses: dtolnay/rust-toolchain@stable
-        if: needs.changes.outputs.code == 'true'
+        if: env.RUN_SHOP_TAURI == 'true'
       - name: Install WebKitGTK (Tauri Linux)
-        if: needs.changes.outputs.code == 'true'
+        if: env.RUN_SHOP_TAURI == 'true'
         run: |
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf
       - uses: Swatinem/rust-cache@v2
-        if: needs.changes.outputs.code == 'true'
+        if: env.RUN_SHOP_TAURI == 'true'
         with:
           workspaces: shops/tauri
       - name: Check
-        if: needs.changes.outputs.code == 'true'
+        if: env.RUN_SHOP_TAURI == 'true'
         run: make test-shop-tauri
       - name: Clippy
-        if: needs.changes.outputs.code == 'true'
+        if: env.RUN_SHOP_TAURI == 'true'
         run: make lint-shop-tauri
 
   ops-gpui:
@@ -351,15 +368,17 @@ jobs:
     needs: changes
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    env:
+      RUN_OPS_GPUI: ${{ (github.event_name == 'push' && needs.changes.outputs.code == 'true') || needs.changes.outputs.ops_gpui == 'true' }}
     steps:
       - uses: actions/checkout@v7
-      - name: Markdown-only
-        if: needs.changes.outputs.code != 'true'
-        run: echo "markdown-only; skipping ops-gpui"
+      - name: Skip (no ops/gpui paths on this PR)
+        if: env.RUN_OPS_GPUI != 'true'
+        run: echo "skipping ops-gpui (PR without ops/gpui paths; still runs on push to dev)"
       - uses: dtolnay/rust-toolchain@stable
-        if: needs.changes.outputs.code == 'true'
+        if: env.RUN_OPS_GPUI == 'true'
       - name: Install GPUI Linux deps
-        if: needs.changes.outputs.code == 'true'
+        if: env.RUN_OPS_GPUI == 'true'
         run: |
           sudo apt-get update
           sudo apt-get install -y \
@@ -368,14 +387,14 @@ jobs:
             libwayland-dev libasound2-dev \
             libfontconfig-dev libfreetype6-dev pkg-config
       - uses: Swatinem/rust-cache@v2
-        if: needs.changes.outputs.code == 'true'
+        if: env.RUN_OPS_GPUI == 'true'
         with:
           workspaces: ops/gpui
       - name: Test
-        if: needs.changes.outputs.code == 'true'
+        if: env.RUN_OPS_GPUI == 'true'
         run: make test-ops-gpui
       - name: Clippy
-        if: needs.changes.outputs.code == 'true'
+        if: env.RUN_OPS_GPUI == 'true'
         run: make lint-ops-gpui
 
   pos-gpui:
@@ -383,15 +402,17 @@ jobs:
     needs: changes
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    env:
+      RUN_POS_GPUI: ${{ (github.event_name == 'push' && needs.changes.outputs.code == 'true') || needs.changes.outputs.pos_gpui == 'true' }}
     steps:
       - uses: actions/checkout@v7
-      - name: Markdown-only
-        if: needs.changes.outputs.code != 'true'
-        run: echo "markdown-only; skipping pos-gpui"
+      - name: Skip (no pos/gpui paths on this PR)
+        if: env.RUN_POS_GPUI != 'true'
+        run: echo "skipping pos-gpui (PR without pos/gpui paths; still runs on push to dev)"
       - uses: dtolnay/rust-toolchain@stable
-        if: needs.changes.outputs.code == 'true'
+        if: env.RUN_POS_GPUI == 'true'
       - name: Install GPUI Linux deps
-        if: needs.changes.outputs.code == 'true'
+        if: env.RUN_POS_GPUI == 'true'
         run: |
           sudo apt-get update
           sudo apt-get install -y \
@@ -400,14 +421,14 @@ jobs:
             libwayland-dev libasound2-dev \
             libfontconfig-dev libfreetype6-dev pkg-config
       - uses: Swatinem/rust-cache@v2
-        if: needs.changes.outputs.code == 'true'
+        if: env.RUN_POS_GPUI == 'true'
         with:
           workspaces: pos/gpui
       - name: Test
-        if: needs.changes.outputs.code == 'true'
+        if: env.RUN_POS_GPUI == 'true'
         run: make test-pos-gpui
       - name: Clippy
-        if: needs.changes.outputs.code == 'true'
+        if: env.RUN_POS_GPUI == 'true'
         run: make lint-pos-gpui
 
   admin-angular:

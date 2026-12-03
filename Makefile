@@ -100,7 +100,7 @@ help:
 	@echo "  make lint-pos-gpui          clippy POS GPUI crate"
 	@echo "  make install-ui  build Vite+Vue install funnel into install/dist (API serves /install when present)"
 	@echo "  make install-dev Vite dev server for install UI (proxies /install/api via RUSTASHOP_API_PROXY / RUSTASHOP_BIND)"
-	@echo "  make install-cli run rustashop-install (writes .env; then mv install install.off)"
+	@echo "  make install-cli run rustashop-install (writes DATABASE_URL + admin secrets to .env; then mv install install.off)"
 	@echo "  make format     cargo fmt"
 	@echo "  make audit      cargo audit"
 	@echo "  make deny       cargo deny check"

@@ -33,8 +33,14 @@ h1 {
   font-size: 1.5rem;
 }
 
-button {
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
   margin-top: 1rem;
+}
+
+button {
   background: var(--accent);
   color: white;
   border: 0;
@@ -44,9 +50,31 @@ button {
   font-weight: 600;
 }
 
+button.secondary {
+  background: #334155;
+}
+
 button:disabled {
   opacity: 0.6;
   cursor: wait;
+}
+
+.field {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0.75rem 0;
+}
+
+.field input {
+  background: #0b0f14;
+  border: 1px solid #334155;
+  border-radius: 0.35rem;
+  color: var(--fg);
+  padding: 0.55rem 0.65rem;
+}
+
+.ok {
+  color: #4ade80;
 }
 
 .check {

@@ -12,22 +12,29 @@ publish = false
 [dependencies]
 console_error_panic_hook = "0.1"
 gloo-net = { version = "0.8.0", features = ["http", "json"] }
-leptos = { version = "0.8", features = ["csr"] }
+leptos = { version = "0.8", features = ["csr", "hydrate"] }
 leptos_router = "0.8"
 rangular = { version = "1.1.0" }
+serenade-view = { git = "https://github.com/Interchouette-ITC/Serenade.git", branch = "dev", features = [
+  "leptos-client",
+] }
 js-sys = "0.3"
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.151"
 web-sys = { version = "0.3.104", features = [
+  "Document",
+  "Element",
+  "HtmlHeadElement",
+  "HtmlInputElement",
+  "HtmlSelectElement",
   "Window",
   "Storage",
   "Location",
   "WebSocket",
   "MessageEvent",
-  "HtmlInputElement",
 ] }
 wasm-bindgen = "0.2.104"
 
 [build-dependencies]
-rangular = { version = "1.1.0" }
+rangular-build = { version = "1.1.0" }
 rustashop-template-shop-default = { path = "../../templates/shop/default" }

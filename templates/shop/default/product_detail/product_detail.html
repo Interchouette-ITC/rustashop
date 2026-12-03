@@ -1,73 +1,32 @@
-@if (error(); as message) {
-  <div class="alert alert-warning" role="alert">{{ message }}</div>
-  <a routerLink="/" class="btn btn-outline-secondary btn-sm">Back to catalog</a>
-} @else if (loading()) {
-  <p class="text-muted">Loading product…</p>
-} @else if (product(); as product) {
-  <nav class="mb-3 small" aria-label="Breadcrumb">
-    <a routerLink="/">Catalog</a>
-    <span class="text-muted"> / {{ product.name }}</span>
-  </nav>
+@if (hasError) {
+<p role="alert">{{ errorMessage }}</p>
+<a [attr.href]="catalogHref">Back to catalog</a>
+}
 
-  <article>
-    <header class="mb-3">
-      <h1 class="detail__title">{{ product.name }}</h1>
-      <p class="text-muted mb-0">{{ product.slug }}</p>
-    </header>
+@if (loading) {
+<p>Loading product...</p>
+}
 
-    @if (product.description; as description) {
-      <p class="mb-4">{{ description }}</p>
-    }
-
-    @if (notice(); as ok) {
-      <div class="alert alert-success py-2" role="status">
-        {{ ok }}
-        <a routerLink="/cart" class="alert-link ms-1">View cart</a>
-      </div>
-    }
-
-    @if (product.variants.length === 0) {
-      <p class="text-muted">No variants available.</p>
-    } @else {
-      <form class="detail__form border rounded-2 bg-white p-3" (ngSubmit)="addToCart()">
-        <div class="mb-3">
-          <label class="form-label" for="variant">Variant</label>
-          <select
-            id="variant"
-            class="form-select"
-            [ngModel]="selectedVariantId()"
-            (ngModelChange)="selectedVariantId.set($event)"
-            name="variant"
-          >
-            @for (variant of product.variants; track variant.id) {
-              <option [value]="variant.id">
-                {{ variant.name || variant.sku }} -
-                {{ variant.price.amount_minor | rsMoney: variant.price.currency }}
-                (stock {{ variant.stock_quantity }})
-              </option>
-            }
-          </select>
-        </div>
-        <div class="mb-3" style="max-width: 8rem">
-          <label class="form-label" for="qty">Quantity</label>
-          <input
-            id="qty"
-            class="form-control"
-            type="number"
-            min="1"
-            [ngModel]="quantity()"
-            (ngModelChange)="quantity.set(+$event || 1)"
-            name="qty"
-          />
-        </div>
-        <button class="btn btn-primary" type="submit" [disabled]="adding() || !selectedVariantId()">
-          @if (adding()) {
-            Adding…
-          } @else {
-            Add to cart
-          }
-        </button>
-      </form>
-    }
-  </article>
+@if (hasProduct) {
+<p><a [attr.href]="catalogHref">Catalog</a> / {{ productName }}</p>
+<h1>{{ productName }}</h1>
+<p>{{ productSlug }}</p>
+@if (productDescription) {
+<p>{{ productDescription }}</p>
+}
+@if (notice) {
+<p>{{ notice }} <a [attr.href]="cartHref">View cart</a></p>
+}
+@if (emptyVariants) {
+<p>No variants available.</p>
+}
+@if (hasVariants) {
+<select [value]="selectedVariantId" (change)="setVariant($event)">
+  @for (id of variantIds; track id) {
+  <option [value]="id">{{ variantLabel(id) }}</option>
+  }
+</select>
+<input type="number" min="1" [attr.value]="quantity" (change)="setQuantity($event)" />
+<button type="button" (click)="addToCart()" [disabled]="addDisabled">{{ addLabel }}</button>
+}
 }
