@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"fn":["main","print_help"]};
+window.SIDEBAR_ITEMS = {"fn":["main","print_help","resolve_cli_database_url"]};
