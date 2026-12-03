@@ -2,7 +2,7 @@ use leptos::prelude::*;
 use leptos_router::components::{Route, Router, Routes};
 use leptos_router::path;
 
-use crate::pages::{OrdersPage, ProductsPage};
+use crate::pages::{AgentsPage, OrdersPage, ProductsPage, SandboxPage};
 use crate::shell::AdminShell;
 use crate::token::TokenCtx;
 
@@ -19,6 +19,8 @@ pub fn App() -> impl IntoView {
                 }>
                     <Route path=path!("/") view=OrdersPage />
                     <Route path=path!("/products") view=ProductsPage />
+                    <Route path=path!("/agents") view=AgentsPage />
+                    <Route path=path!("/sandbox") view=SandboxPage />
                 </Routes>
             </AdminShell>
         </Router>

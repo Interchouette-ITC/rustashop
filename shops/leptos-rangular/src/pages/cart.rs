@@ -6,6 +6,7 @@ use leptos_router::hooks::use_navigate;
 use crate::api::{self, Cart};
 use crate::cart::{CartCtx, use_cart};
 use crate::checkout::{new_idempotency_key, validate_checkout_email};
+use crate::head::HeadCtx;
 use crate::order::{OrderCtx, use_order};
 
 struct CartCheckoutUi {
@@ -24,10 +25,15 @@ struct CartCheckoutUi {
 pub fn CartPage() -> impl IntoView {
     let cart_ctx = use_cart();
     let order_ctx = use_order();
+    let head = HeadCtx::expect();
     let navigate = use_navigate();
     let email = RwSignal::new(String::new());
     let checking_out = RwSignal::new(false);
     let page_error = RwSignal::new(None::<String>);
+
+    Effect::new(move |_| {
+        head.set_cart();
+    });
 
     Effect::new(move |_| {
         leptos::task::spawn_local(async move {

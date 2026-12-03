@@ -9,13 +9,13 @@ The UI plane is:
 
 ## Ambition
 
-| Surface                | Authoring                             | Host                                                   | Role                                                       |
-| ---------------------- | ------------------------------------- | ------------------------------------------------------ | ---------------------------------------------------------- |
-| **Shop A**             | Angular (TypeScript)                  | Browser DOM                                            | Customer storefront                                        |
-| **Shop B**             | rangular templates + Rust controllers | **Leptos** → DOM / wasm (+ optional **Tauri** webview) | Same OpenAPI shop flows                                    |
-| **Admin samples**      | Angular or Leptos+rangular            | Browser / Tauri webview                                | Operator SPA samples                                       |
-| **Ops (native)**       | Hand-written Rust UI                  | **GPUI**                                               | Orders, stock, catalog sync (back-of-house)                |
-| **POS (native)**       | Hand-written Rust UI                  | **GPUI**                                               | Checkout, ticket, fiscal journal path (front-of-house)     |
+| Surface           | Authoring                             | Host                                                   | Role                                                   |
+| ----------------- | ------------------------------------- | ------------------------------------------------------ | ------------------------------------------------------ |
+| **Shop A**        | Angular (TypeScript)                  | Browser DOM                                            | Customer storefront                                    |
+| **Shop B**        | rangular templates + Rust controllers | **Leptos** → DOM / wasm (+ optional **Tauri** webview) | Same OpenAPI shop flows                                |
+| **Admin samples** | Angular or Leptos+rangular            | Browser / Tauri webview                                | Operator SPA samples                                   |
+| **Ops (native)**  | Hand-written Rust UI                  | **GPUI**                                               | Orders, stock, catalog sync (back-of-house)            |
+| **POS (native)**  | Hand-written Rust UI                  | **GPUI**                                               | Checkout, ticket, fiscal journal path (front-of-house) |
 
 Tracks A and B are developed **alike** against the same OpenAPI and realtime contracts for **shop** screens. GPUI apps are **different jobs** on the same API, not “shop templates on GPU”.
 
@@ -42,22 +42,22 @@ GPUI does **not** compile rangular templates. Tauri is a **webview** around Lept
 
 ## Web host: Leptos + rangular
 
-| Mode                               | Role                                                         |
-| ---------------------------------- | ------------------------------------------------------------ |
-| **CSR wasm** (rangular v0.1 today) | Storefront in browser; Trunk/wasm; demo path exists upstream |
-| **SSR / islands** (later)          | Optional Leptos server for SEO, first paint, admin shells    |
+| Mode                      | Role                                                                                         |
+| ------------------------- | -------------------------------------------------------------------------------------------- |
+| **CSR wasm** (today)      | Trunk storefront/admin; `rangular-build` AOT; `serenade-view` ManagedHead for route metadata |
+| **SSR / islands** (later) | Optional Leptos server for first-HTML SEO; not required for client ManagedHead               |
 
 rustashop does not require Leptos full-stack monolith for the kernel. Leptos serves the **web UI host** when track B ships web surfaces. Desktop shop/admin installers reuse that wasm via **Tauri**.
 
 ## Native host: GPUI (ops + POS)
 
-| Item                   | Note                                                                                                      |
-| ---------------------- | --------------------------------------------------------------------------------------------------------- |
-| **Ops / logistique**   | Gestion commerciale / WMS light: orders list + status PATCH, stock / mouvements, catalog sync             |
-| **POS**            | Checkout, ticket, online catalog sync; FR fiscal path (NF525 / LNE: immutability, journal, period close) |
-| **Renderer**           | [GPUI](https://github.com/zed-industries/gpui) (GPU-native UI)                                            |
-| **Authoring**          | Hand-written Rust GPUI views (not rangular templates)                                                     |
-| **Not**                | Tauri webview shop clone; not “Angular admin rewritten in GPUI” as the only story                         |
+| Item                 | Note                                                                                                     |
+| -------------------- | -------------------------------------------------------------------------------------------------------- |
+| **Ops / logistique** | Gestion commerciale / WMS light: orders list + status PATCH, stock / mouvements, catalog sync            |
+| **POS**              | Checkout, ticket, online catalog sync; FR fiscal path (NF525 / LNE: immutability, journal, period close) |
+| **Renderer**         | [GPUI](https://github.com/zed-industries/gpui) (GPU-native UI)                                           |
+| **Authoring**        | Hand-written Rust GPUI views (not rangular templates)                                                    |
+| **Not**              | Tauri webview shop clone; not “Angular admin rewritten in GPUI” as the only story                        |
 
 Both binaries speak the same Actix / OpenAPI. **GPUI ops** ships as a partial native host (`make ops-gpui`). **GPUI POS** ships as a partial host (`make pos-gpui`: sale + journal stub; not NF525-certified).
 
@@ -77,14 +77,19 @@ Hosts keep controllers only; build adapters land in each shop’s `generated/`
 
 ## Leptos + rangular track
 
-Track B is **Leptos as the web host** (CSR wasm today) with **rangular** Host
-controllers and the same `templates/<id>/` files as Angular. Make target:
-`make shop-leptos-rangular`. Path: `shops/leptos-rangular`. It is not
-“rangular alone”: Leptos is the browser renderer for shop **and** the Leptos admin sample.
+Track B is **Leptos as the web host** (CSR wasm today) with **rangular-build**
+AOT, Host controllers, and the same `templates/<id>/` files as Angular. Shop
+and admin mount `serenade-view` ManagedHead into `document.head` for per-route
+title and meta. Make targets: `make shop-leptos-rangular`,
+`make admin-leptos-rangular`. Paths: `shops/leptos-rangular`,
+`admin/leptos-rangular`. Panels that still use Angular-only bindings
+(`routerLink`, `ngModel`, object `@for`) stay hand-composed in Leptos until
+rewritten to the Host dialect; staged AOT panels today include `product_card`
+and `checkout_page`.
 
 ## Admin (pluggable)
 
-The back-office is **API-first**. Any SPA that speaks admin OpenAPI + auth may plug in (Angular, React, Vue, Leptos+rangular, …). rustashop ships an **Angular sample** (`admin/angular`) and a **Leptos+rangular sample** (`admin/leptos-rangular`, orders + products). Desktop operators can run the same Leptos wasm in **Tauri** (`admin/tauri`, `make admin-tauri`). Native **GPUI ops** (`ops/gpui`, `make ops-gpui`) is a separate client for orders + catalog stock sync.
+The back-office is **API-first**. Any SPA that speaks admin OpenAPI + auth may plug in (Angular, React, Vue, Leptos+rangular, …). rustashop ships an **Angular sample** (`admin/angular`) and a **Leptos+rangular sample** (`admin/leptos-rangular`: orders, products, Agents/Sandbox routes). Desktop operators can run the same Leptos wasm in **Tauri** (`admin/tauri`, `make admin-tauri`). Native **GPUI ops** (`ops/gpui`, `make ops-gpui`) is a separate client for orders + catalog stock sync.
 
 ## Make targets (shops)
 
@@ -117,15 +122,15 @@ Honest status on org `dev` (not aspirational). Cell values: **shipped** | **part
 
 HTTP contract: [`docs/API.md`](../docs/API.md) and `openapi/openapi.json`. Cart push: `GET /v1/carts/{id}/ws` + `cart.updated`. Order push (admin): `GET /v1/{admin}/orders/{id}/ws` + `order.updated` (API-first; shop clients later).
 
-| Screen                     | OpenAPI (HTTP)                             | WS events               | Angular shop                   | Leptos+rangular web                                 | GPUI      | Notes                                                                                                                                                                                            |
-| -------------------------- | ------------------------------------------ | ----------------------- | ------------------------------ | --------------------------------------------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Browse (product list)      | `GET /v1/products`                         | —                       | shipped                        | shipped                                             | n/a       | Shop only; GPUI ops/POS sync catalog differently                                                                                                                                                 |
-| Product detail             | `GET /v1/products/{id}`                    | —                       | shipped                        | shipped                                             | n/a       | Add-to-cart is HTTP today                                                                                                                                                                        |
-| Cart                       | `GET/POST /v1/carts…`, line PATCH/DELETE   | `cart.updated`          | shipped                        | shipped                                             | n/a       | Angular WS [#263](https://github.com/Interchouette-ITC/rustashop/pull/263); Leptos WS [#265](https://github.com/Interchouette-ITC/rustashop/pull/265)                                            |
-| Checkout                   | `POST /v1/checkout`                        | —                       | shipped                        | shipped                                             | n/a       | Leptos checkout dogfoods Host validators ([rangular #22](https://github.com/Interchouette-ITC/rangular/issues/22) **CLOSED**); [#268](https://github.com/Interchouette-ITC/rustashop/issues/268) |
-| Admin orders list / status | `GET/PATCH /v1/{admin_api_prefix}/orders…` | `order.updated` (API)   | shipped (`admin/angular` HTTP) | partial (`admin/leptos-rangular` orders + products) | n/a (SPA) | Leptos admin web [#272](https://github.com/Interchouette-ITC/rustashop/issues/272) **shipped**; Tauri desktop [#274](https://github.com/Interchouette-ITC/rustashop/issues/274)                  |
+| Screen                     | OpenAPI (HTTP)                             | WS events               | Angular shop                   | Leptos+rangular web                                 | GPUI      | Notes                                                                                                                                                                                                                           |
+| -------------------------- | ------------------------------------------ | ----------------------- | ------------------------------ | --------------------------------------------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Browse (product list)      | `GET /v1/products`                         | —                       | shipped                        | shipped                                             | n/a       | Shop only; GPUI ops/POS sync catalog differently                                                                                                                                                                                |
+| Product detail             | `GET /v1/products/{id}`                    | —                       | shipped                        | shipped                                             | n/a       | Add-to-cart is HTTP today                                                                                                                                                                                                       |
+| Cart                       | `GET/POST /v1/carts…`, line PATCH/DELETE   | `cart.updated`          | shipped                        | shipped                                             | n/a       | Angular WS [#263](https://github.com/Interchouette-ITC/rustashop/pull/263); Leptos WS [#265](https://github.com/Interchouette-ITC/rustashop/pull/265)                                                                           |
+| Checkout                   | `POST /v1/checkout`                        | —                       | shipped                        | shipped                                             | n/a       | Leptos checkout dogfoods Host validators ([rangular #22](https://github.com/Interchouette-ITC/rangular/issues/22) **CLOSED**); [#268](https://github.com/Interchouette-ITC/rustashop/issues/268)                                |
+| Admin orders list / status | `GET/PATCH /v1/{admin_api_prefix}/orders…` | `order.updated` (API)   | shipped (`admin/angular` HTTP) | partial (`admin/leptos-rangular` orders + products) | n/a (SPA) | Leptos admin web [#272](https://github.com/Interchouette-ITC/rustashop/issues/272) **shipped**; Tauri desktop [#274](https://github.com/Interchouette-ITC/rustashop/issues/274)                                                 |
 | Ops orders / stock         | Admin orders + inventory APIs              | `order.updated` (later) | n/a                            | n/a                                                 | partial   | GPUI ops [#278](https://github.com/Interchouette-ITC/rustashop/issues/278) / [#280](https://github.com/Interchouette-ITC/rustashop/pull/280): orders list + PATCH; catalog sync with variant stock; no stock-mouvements API yet |
-| POS sale / ticket          | Commerce + fiscal journal APIs             | —                       | n/a                            | n/a                                                 | partial   | GPUI POS [#282](https://github.com/Interchouette-ITC/rustashop/issues/282): catalog sync, Pay exact, append-only journal + period-close stub (not NF525-certified) |
+| POS sale / ticket          | Commerce + fiscal journal APIs             | —                       | n/a                            | n/a                                                 | partial   | GPUI POS [#282](https://github.com/Interchouette-ITC/rustashop/issues/282): catalog sync, Pay exact, append-only journal + period-close stub (not NF525-certified)                                                              |
 
 **missing** = not built in this host yet. **partial** = subset of the intended surface (Leptos admin: orders + products; GPUI ops: orders + catalog stock sync; GPUI POS: sale + journal stub, no certification claim). **n/a** = wrong surface for that host.
 
@@ -136,8 +141,8 @@ HTTP contract: [`docs/API.md`](../docs/API.md) and `openapi/openapi.json`. Cart 
 | Leptos shop (browser)        | `make shop-leptos-rangular`  | Trunk, default port `4181`; `/api` proxy                                              |
 | Shop Tauri (desktop install) | `make shop-tauri`            | Same shop wasm for customer PC shopping; API base via bar / `rs.shopApiBase`          |
 | Angular admin                | `make admin-angular`         | Full sample (orders, products, agents, sandbox)                                       |
-| GPUI ops                     | `make ops-gpui`              | Native logistics / commercial back-office (`ops/gpui`)                    |
-| GPUI POS                     | `make pos-gpui`              | Native POS (`pos/gpui`; journal stub, not certified)                      |
+| GPUI ops                     | `make ops-gpui`              | Native logistics / commercial back-office (`ops/gpui`)                                |
+| GPUI POS                     | `make pos-gpui`              | Native POS (`pos/gpui`; journal stub, not certified)                                  |
 
 Desktop Tauri is a **webview** around Leptos wasm (not GPUI). Merchants may ship the shop Tauri binary so customers install a heavy desktop shop pointed at that merchant’s Commerce API; browser Trunk remains the default web path.
 

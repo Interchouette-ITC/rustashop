@@ -35,6 +35,9 @@ pub fn ShopShell(children: Children) -> impl IntoView {
                         <A href="/" exact=true attr:class="">
                             "Catalog"
                         </A>
+                        <A href="/discover" attr:class="">
+                            "Discover"
+                        </A>
                         <A href="/cart" attr:class="">
                             "Cart"
                             {move || {

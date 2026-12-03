@@ -31,8 +31,9 @@ Angular is the full storefront sample (catalog, cart, checkout) on shared templa
 | Path      | `shops/leptos-rangular`                                |
 | Local URL | `http://127.0.0.1:4181/` (`make shop-leptos-rangular`) |
 | Role      | Same templates compiled toward a Rust/Wasm web host    |
+| Build     | `rangular-build` AOT + `serenade-view` client head     |
 
-**rangular** is the template / AOT tooling. **Leptos** is the browser (DOM) renderer for that track (also wrapped in Tauri webview for desktop shop/admin). GPUI ops and POS binaries are hand-written native apps on the same OpenAPI; they do not compile rangular templates.
+**rangular** is the template / AOT tooling (`rangular-build` in the host `build.rs`). **Leptos** is the browser (DOM) renderer. Document title, description, canonical, and Open Graph tags update per route through `serenade-view` ManagedHead (CSR). SSR document delivery remains a later host mode. GPUI ops and POS binaries are hand-written native apps on the same OpenAPI; they do not compile rangular templates.
 
 ## Admin sample
 
