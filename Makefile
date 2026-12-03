@@ -13,12 +13,13 @@ SHOP_ANGULAR_DIR := shops/angular
 SHOP_ANGULAR_PORT ?= 4242
 ADMIN_ANGULAR_DIR := admin/angular
 ADMIN_ANGULAR_PORT ?= 4250
-SHOP_LEPTOS_DIR := shops/leptos-rangular
-SHOP_LEPTOS_PORT ?= 4181
-SHOP_LEPTOS_ADDR ?= 127.0.0.1
-ADMIN_LEPTOS_DIR := admin/leptos-rangular
-ADMIN_LEPTOS_PORT ?= 4251
-ADMIN_LEPTOS_ADDR ?= 127.0.0.1
+SHOP_SERENADE_DIR := shops/serenade
+SHOP_SSG_DIR := shops/serenade/ssg
+SHOP_SERENADE_PORT ?= 4181
+SHOP_SERENADE_ADDR ?= 127.0.0.1
+ADMIN_SERENADE_DIR := admin/serenade
+ADMIN_SERENADE_PORT ?= 4251
+ADMIN_SERENADE_ADDR ?= 127.0.0.1
 ADMIN_TAURI_DIR := admin/tauri
 SHOP_TAURI_DIR := shops/tauri
 OPS_GPUI_DIR := ops/gpui
@@ -45,7 +46,7 @@ CI ?= 0
 
 .DEFAULT_GOAL := help
 
-.PHONY: help check test test-workspace test-shops test-shop-angular test-shop-leptos test-admin-leptos test-admin-tauri test-shop-tauri test-ops-gpui test-pos-gpui lint lint-shop-angular lint-admin-angular lint-shop-leptos lint-admin-leptos lint-admin-tauri lint-shop-tauri lint-ops-gpui lint-pos-gpui lint-install format format-check check-sql-safety doc doc-open doc-clean openapi openapi-check run-api run-mcp run-mcp-http console worker clean db-up db-down db-psql db-wait db-migrate db-migrate-seaorm db-seed db-reset stack-up shop-angular admin-angular shop-leptos-rangular admin-leptos-rangular admin-tauri build-admin-tauri shop-tauri build-shop-tauri ops-gpui pos-gpui install-ui install-dev install-cli audit deny audit-npm audit-all coverage coverage-summary coverage-html tarpaulin machete outdated fuzz fuzz-build geiger coverage-js ci extensions-fixture sandbox-quote-rust-fixture \
+.PHONY: help check test test-workspace test-shops test-shop-angular test-shop-serenade test-admin-serenade test-admin-tauri test-shop-tauri test-ops-gpui test-pos-gpui lint lint-shop-angular lint-admin-angular lint-shop-serenade lint-admin-serenade lint-admin-tauri lint-shop-tauri lint-ops-gpui lint-pos-gpui lint-install format format-check check-sql-safety doc doc-open doc-clean openapi openapi-check run-api run-api-universal run-mcp run-mcp-http console worker clean db-up db-down db-psql db-wait db-migrate db-migrate-seaorm db-seed db-reset stack-up shop-angular admin-angular shop-serenade shop-ssg admin-serenade admin-tauri build-admin-tauri shop-tauri build-shop-tauri ops-gpui pos-gpui install-ui install-dev install-cli audit deny audit-npm audit-all coverage coverage-summary coverage-html tarpaulin machete outdated fuzz fuzz-build geiger coverage-js ci extensions-fixture sandbox-quote-rust-fixture \
 	docker-build docker-build-no-cache docker-build-dev docker-push-dev \
 	docker-push-dev-hub docker-push-dev-ghcr-personal docker-push-dev-ghcr-itc \
 	docker-push-release docker-push-release-hub \
@@ -82,8 +83,10 @@ help:
 	@echo "  make openapi-check  regenerate OpenAPI and fail if $(OPENAPI_OUT) drifts"
 	@echo "  make shop-angular  serve Angular shop ($(SHOP_ANGULAR_DIR), port $(SHOP_ANGULAR_PORT); FORCE=1 reinstalls; RUSTASHOP_BASE_HREF=/)"
 	@echo "  make admin-angular serve Angular admin ($(ADMIN_ANGULAR_DIR), port $(ADMIN_ANGULAR_PORT); FORCE=1 reinstalls)"
-	@echo "  make shop-leptos-rangular  serve Leptos+rangular shop ($(SHOP_LEPTOS_DIR), port $(SHOP_LEPTOS_PORT))"
-	@echo "  make admin-leptos-rangular  serve Leptos+rangular admin ($(ADMIN_LEPTOS_DIR), port $(ADMIN_LEPTOS_PORT))"
+	@echo "  make shop-serenade  serve Serenade shop (Trunk UI) ($(SHOP_SERENADE_DIR), port $(SHOP_SERENADE_PORT))"
+	@echo "  make shop-ssg             Serenade shop SSG (Trunk dist + prerender; needs API)"
+	@echo "  make run-api-universal    API + Universal FO HTML on $(API_BIND) (needs Trunk dist; RUSTASHOP_SHOP_MODE=universal)"
+	@echo "  make admin-serenade  serve Serenade admin SPA ($(ADMIN_SERENADE_DIR), port $(ADMIN_SERENADE_PORT))"
 	@echo "  make admin-tauri            Trunk + debug Tauri admin desktop ($(ADMIN_TAURI_DIR))"
 	@echo "  make build-admin-tauri      Trunk release + release Tauri admin binary (no open)"
 	@echo "  make test-admin-tauri       cargo check admin Tauri crate (no GUI)"
@@ -125,7 +128,7 @@ help:
 	@echo "  make docker-push-release  Push :$(APP_VERSION) + :latest (split targets for CI)"
 	@echo "  make clean      cargo clean"
 	@echo ""
-	@echo "Overrides: API_BIND=$(API_BIND) SHOP_ANGULAR_PORT=$(SHOP_ANGULAR_PORT) ADMIN_ANGULAR_PORT=$(ADMIN_ANGULAR_PORT) SHOP_LEPTOS_PORT=$(SHOP_LEPTOS_PORT) RUSTASHOP_API_PROXY FORCE=$(FORCE) CONFIRM= HUB_IMAGE=$(HUB_IMAGE) APP_VERSION=$(APP_VERSION)"
+	@echo "Overrides: API_BIND=$(API_BIND) SHOP_ANGULAR_PORT=$(SHOP_ANGULAR_PORT) ADMIN_ANGULAR_PORT=$(ADMIN_ANGULAR_PORT) SHOP_SERENADE_PORT=$(SHOP_SERENADE_PORT) RUSTASHOP_API_PROXY FORCE=$(FORCE) CONFIRM= HUB_IMAGE=$(HUB_IMAGE) APP_VERSION=$(APP_VERSION)"
 
 check:
 	cd $(ROOT) && $(CARGO) check --workspace
@@ -142,11 +145,11 @@ test-shop-angular:
 		if [ "$(FORCE)" = "1" ] || [ ! -d node_modules ]; then npm ci; fi && \
 		npm test
 
-test-shop-leptos:
-	cd $(ROOT)/$(SHOP_LEPTOS_DIR) && $(CARGO) test
+test-shop-serenade:
+	cd $(ROOT)/$(SHOP_SERENADE_DIR) && $(CARGO) test
 
-test-admin-leptos:
-	cd $(ROOT)/$(ADMIN_LEPTOS_DIR) && $(CARGO) test
+test-admin-serenade:
+	cd $(ROOT)/$(ADMIN_SERENADE_DIR) && $(CARGO) test
 
 ## Compiles the admin Tauri host (no window). Needs system WebKitGTK on Linux.
 test-admin-tauri:
@@ -164,7 +167,7 @@ test-ops-gpui:
 test-pos-gpui:
 	cd $(ROOT)/$(POS_GPUI_DIR) && $(CARGO) test
 
-test-shops: test-shop-angular test-shop-leptos test-admin-leptos
+test-shops: test-shop-angular test-shop-serenade test-admin-serenade
 
 test: test-workspace test-shops
 
@@ -288,13 +291,13 @@ lint-admin-angular:
 		cd $(ROOT)/$(ADMIN_ANGULAR_DIR) && npm run lint; \
 	fi
 
-# Leptos shop clippy (standalone Cargo workspace under shops/leptos-rangular).
-lint-shop-leptos:
-	cd $(ROOT)/$(SHOP_LEPTOS_DIR) && $(CARGO) clippy --all-targets -- $(CLIPPY_FLAGS)
+# Serenade shop clippy (standalone Cargo workspace under shops/serenade).
+lint-shop-serenade:
+	cd $(ROOT)/$(SHOP_SERENADE_DIR) && $(CARGO) clippy --all-targets -- $(CLIPPY_FLAGS)
 
-# Leptos admin clippy (standalone Cargo workspace under admin/leptos-rangular).
-lint-admin-leptos:
-	cd $(ROOT)/$(ADMIN_LEPTOS_DIR) && $(CARGO) clippy --all-targets -- $(CLIPPY_FLAGS)
+# Serenade admin clippy (standalone Cargo workspace under admin/serenade).
+lint-admin-serenade:
+	cd $(ROOT)/$(ADMIN_SERENADE_DIR) && $(CARGO) clippy --all-targets -- $(CLIPPY_FLAGS)
 
 # Admin Tauri clippy (standalone Cargo workspace under admin/tauri).
 lint-admin-tauri:
@@ -319,7 +322,7 @@ lint-install:
 		cd $(ROOT)/install && npm run build; \
 	fi
 
-lint: format-check check-sql-safety lint-shop-angular lint-admin-angular lint-shop-leptos lint-admin-leptos lint-install
+lint: format-check check-sql-safety lint-shop-angular lint-admin-angular lint-shop-serenade lint-admin-serenade lint-install
 	cd $(ROOT) && $(CARGO) clippy --workspace --all-targets -- $(CLIPPY_FLAGS)
 	cd $(ROOT) && $(CARGO) clippy $(SEAORM_PACKAGES) --all-targets $(SEAORM_FEATURES) -- $(CLIPPY_FLAGS)
 
@@ -491,21 +494,31 @@ admin-angular:
 		printf '  \033[2mstarting ng serve…\033[0m\n\n'; \
 		RUSTASHOP_API_PROXY="$$API_PROXY" npm start -- --port $(ADMIN_ANGULAR_PORT)
 
-shop-leptos-rangular:
-	@if ss -tlnp 2>/dev/null | grep -q ':$(SHOP_LEPTOS_PORT) '; then \
-		echo "Port $(SHOP_LEPTOS_PORT) already in use - reuse that server or set SHOP_LEPTOS_PORT"; \
+shop-serenade:
+	@if ss -tlnp 2>/dev/null | grep -q ':$(SHOP_SERENADE_PORT) '; then \
+		echo "Port $(SHOP_SERENADE_PORT) already in use - reuse that server or set SHOP_SERENADE_PORT"; \
 		exit 1; \
 	fi
 	@test -x $(TRUNK_BIN) || { echo "trunk not found at $(TRUNK_BIN) (install: cargo install trunk)"; exit 1; }
-	cd $(ROOT)/$(SHOP_LEPTOS_DIR) && env -u NO_COLOR $(TRUNK) serve --release --port $(SHOP_LEPTOS_PORT) --address $(SHOP_LEPTOS_ADDR)
+	cd $(ROOT)/$(SHOP_SERENADE_DIR) && env -u NO_COLOR $(TRUNK) serve --release --port $(SHOP_SERENADE_PORT) --address $(SHOP_SERENADE_ADDR)
 
-admin-leptos-rangular:
-	@if ss -tlnp 2>/dev/null | grep -q ':$(ADMIN_LEPTOS_PORT) '; then \
-		echo "Port $(ADMIN_LEPTOS_PORT) already in use - reuse that server or set ADMIN_LEPTOS_PORT"; \
+## Trunk release + build-time SSG HTML into dist/ (API on RUSTASHOP_API_BASE; not a listen process).
+shop-ssg:
+	@test -x $(TRUNK_BIN) || { echo "trunk not found at $(TRUNK_BIN) (install: cargo install trunk)"; exit 1; }
+	cd $(ROOT)/$(SHOP_SERENADE_DIR) && env -u NO_COLOR $(TRUNK) build --release
+	cd $(ROOT)/$(SHOP_SSG_DIR) && \
+		SERENADE_STATIC_OUTPUT_DIR="$(ROOT)/$(SHOP_SERENADE_DIR)/dist" \
+		SERENADE_TRUNK_ASSET_MANIFEST="$(ROOT)/$(SHOP_SERENADE_DIR)/dist/trunk-assets.json" \
+		RUSTASHOP_API_BASE="$${RUSTASHOP_API_BASE:-http://$(API_BIND)}" \
+		$(CARGO) run --release
+
+admin-serenade:
+	@if ss -tlnp 2>/dev/null | grep -q ':$(ADMIN_SERENADE_PORT) '; then \
+		echo "Port $(ADMIN_SERENADE_PORT) already in use - reuse that server or set ADMIN_SERENADE_PORT"; \
 		exit 1; \
 	fi
 	@test -x $(TRUNK_BIN) || { echo "trunk not found at $(TRUNK_BIN) (install: cargo install trunk)"; exit 1; }
-	cd $(ROOT)/$(ADMIN_LEPTOS_DIR) && env -u NO_COLOR $(TRUNK) serve --release --port $(ADMIN_LEPTOS_PORT) --address $(ADMIN_LEPTOS_ADDR)
+	cd $(ROOT)/$(ADMIN_SERENADE_DIR) && env -u NO_COLOR $(TRUNK) serve --release --port $(ADMIN_SERENADE_PORT) --address $(ADMIN_SERENADE_ADDR)
 
 ## Trunk + debug Tauri window (`cargo tauri dev`).
 admin-tauri:
@@ -517,7 +530,7 @@ admin-tauri:
 build-admin-tauri:
 	@test -x $(TRUNK_BIN) || { echo "trunk not found at $(TRUNK_BIN) (install: cargo install trunk)"; exit 1; }
 	@command -v cargo-tauri >/dev/null 2>&1 || { echo "cargo-tauri not found (install: cargo install tauri-cli)"; exit 1; }
-	cd $(ROOT)/$(ADMIN_LEPTOS_DIR) && env -u NO_COLOR $(TRUNK) build --release
+	cd $(ROOT)/$(ADMIN_SERENADE_DIR) && env -u NO_COLOR $(TRUNK) build --release
 	cd $(ROOT)/$(ADMIN_TAURI_DIR) && $(CARGO) build --release
 
 ## Trunk + debug shop Tauri window (`cargo tauri dev`).
@@ -530,7 +543,7 @@ shop-tauri:
 build-shop-tauri:
 	@test -x $(TRUNK_BIN) || { echo "trunk not found at $(TRUNK_BIN) (install: cargo install trunk)"; exit 1; }
 	@command -v cargo-tauri >/dev/null 2>&1 || { echo "cargo-tauri not found (install: cargo install tauri-cli)"; exit 1; }
-	cd $(ROOT)/$(SHOP_LEPTOS_DIR) && env -u NO_COLOR $(TRUNK) build --release
+	cd $(ROOT)/$(SHOP_SERENADE_DIR) && env -u NO_COLOR $(TRUNK) build --release
 	cd $(ROOT)/$(SHOP_TAURI_DIR) && $(CARGO) build --release
 
 ## GPUI ops / logistics desktop (needs API + RUSTASHOP_ADMIN_API_TOKEN).
@@ -543,6 +556,22 @@ pos-gpui:
 
 run-api:
 	cd $(ROOT) && DATABASE_URL=$(DATABASE_URL) RUSTASHOP_BIND=$${RUSTASHOP_BIND:-$(API_BIND)} $(CARGO) run -p rustashop-api --bin rustashop-api
+
+## API + Universal Serenade FO (HTML on / + Trunk assets). Build shop wasm first: `(cd shops/serenade && trunk build --release)`.
+run-api-universal:
+	@if ss -tlnp 2>/dev/null | grep -q ':8080 '; then \
+		echo "Port 8080 already in use - reuse that API or free it"; \
+		exit 1; \
+	fi
+	@test -f $(ROOT)/$(SHOP_SERENADE_DIR)/dist/trunk-assets.json || { \
+		echo "missing $(SHOP_SERENADE_DIR)/dist (run: cd $(SHOP_SERENADE_DIR) && trunk build --release)"; \
+		exit 1; \
+	}
+	cd $(ROOT) && DATABASE_URL=$(DATABASE_URL) \
+		RUSTASHOP_BIND=$${RUSTASHOP_BIND:-$(API_BIND)} \
+		RUSTASHOP_SHOP_MODE=universal \
+		SERENADE_TRUNK_DIST_DIR="$(ROOT)/$(SHOP_SERENADE_DIR)/dist" \
+		$(CARGO) run -p rustashop-api --bin rustashop-api --features shop-universal
 
 run-mcp:
 	cd $(ROOT) && RUSTASHOP_API_BASE=$${RUSTASHOP_API_BASE:-http://$(API_BIND)} \

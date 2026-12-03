@@ -4,14 +4,14 @@ use actix_web::web;
 use rustashop_api::{
     ADMIN_API_PREFIX_ENV, ADMIN_TOKEN_ENV, ADMIN_TOKEN_ENV_ALT, AdminApiPrefix, AdminAuthConfig,
     BIND_ENV, CartHub, CommerceFrontConfig, CommerceListenData, DEFAULT_ADMIN_API_PREFIX,
-    INSTALL_DIR_NAME, INSTALL_OFF_DIR_NAME, OrderHub, SandboxJobHub, SandboxJobRegistry,
-    bind_address, bind_commerce_server,
+    INSTALL_DIR_NAME, INSTALL_OFF_DIR_NAME, OrderHub, SHOP_MODE_ENV, SandboxJobHub,
+    SandboxJobRegistry, ShopMode, bind_address, bind_commerce_server,
     catalog_cache::CatalogCache,
     commerce_http_kernel, install_artefacts_present,
     order_mail::OrderMailer,
     public_rate_limit::PublicWriteRateLimiter,
     sandbox_messenger::{SandboxJobMessenger, spawn_configured_worker},
-    shop_root,
+    shop_mode_from_env, shop_root,
 };
 use serenade_http::Readiness;
 use serenade_http_actix::await_bound;
@@ -182,11 +182,50 @@ async fn run() -> std::io::Result<()> {
     }
 
     let readiness = Readiness::new();
+    let shop_mode = shop_mode_from_env();
+    match shop_mode {
+        Some(ShopMode::Ssg) => info!(
+            "shop mode: ssg ({SHOP_MODE_ENV}=ssg) - FO HTML from make shop-ssg; API JSON only here"
+        ),
+        Some(ShopMode::Universal) => info!(
+            "shop mode: universal ({SHOP_MODE_ENV}=universal) - FO HTML from this process"
+        ),
+        None => info!("shop mode: unset ({SHOP_MODE_ENV}) - API JSON only"),
+    }
+
+    #[cfg(feature = "shop-universal")]
+    let shop_universal = {
+        use rustashop_api::{ShopUniversalState, shop_dist_dir};
+        if shop_mode == Some(ShopMode::Universal) {
+            let dist = shop_dist_dir(&root);
+            match ShopUniversalState::from_dist(dist.clone()) {
+                Ok(state) => {
+                    info!("universal FO dist: {}", dist.display());
+                    Some(web::Data::new(state))
+                }
+                Err(err) => {
+                    return Err(std::io::Error::other(format!(
+                        "universal shop dist unavailable at {}: {err} (run Trunk build under shops/serenade first)",
+                        dist.display()
+                    )));
+                }
+            }
+        } else {
+            None
+        }
+    };
+    #[cfg(not(feature = "shop-universal"))]
+    if shop_mode == Some(ShopMode::Universal) {
+        return Err(std::io::Error::other(
+            "RUSTASHOP_SHOP_MODE=universal requires rustashop-api built with --features shop-universal",
+        ));
+    }
+
     let http_kernel = commerce_http_kernel(CommerceFrontConfig {
         catalog: Some(catalog.clone()),
         admin_auth: admin_auth.clone(),
         admin_prefix: admin_prefix.as_str().to_owned(),
-        install_root: Some(root),
+        install_root: Some(root.clone()),
         cart_hub: Some(hub.clone()),
         order_hub: Some(order_hub.clone()),
         sandbox_hub: Some(sandbox_hub.clone()),
@@ -197,6 +236,7 @@ async fn run() -> std::io::Result<()> {
         order_mailer: Some(OrderMailer::from_env()),
         readiness: readiness.clone(),
     });
+
     let bound = bind_commerce_server(
         &bind,
         CommerceListenData {
@@ -207,6 +247,8 @@ async fn run() -> std::io::Result<()> {
             sandbox_hub: web::Data::new(sandbox_hub),
             admin_auth: web::Data::new(admin_auth),
             admin_prefix: admin_prefix.as_str().to_owned(),
+            #[cfg(feature = "shop-universal")]
+            shop_universal,
         },
     )
     .map_err(|error| bind_error(&bind, &error))?;

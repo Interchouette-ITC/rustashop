@@ -1,5 +1,6 @@
-//! rustashop Leptos CSR shop (track B).
+//! rustashop Leptos shop (CSR).
 
+#![recursion_limit = "256"]
 // Leptos `#[component]` TypedBuilder emits empty marker enums; nursery lint.
 #![allow(clippy::empty_enums)]
 // gloo-net / browser futures are not Send; CSR only.

@@ -28,8 +28,8 @@ Angular is the full storefront sample (catalog, cart, checkout) on shared templa
 
 | Item      | Value                                                  |
 | --------- | ------------------------------------------------------ |
-| Path      | `shops/leptos-rangular`                                |
-| Local URL | `http://127.0.0.1:4181/` (`make shop-leptos-rangular`) |
+| Path      | `shops/serenade`                                |
+| Local URL | `http://127.0.0.1:4181/` (`make shop-serenade`) |
 | Role      | Same templates compiled toward a Rust/Wasm web host    |
 | Build     | `rangular-build` AOT + `serenade-view` client head     |
 
@@ -50,8 +50,8 @@ Orders list and status PATCH use the same `/v1/{admin_api_prefix}/...` routes as
 | Goal                        | Start here                                              |
 | --------------------------- | ------------------------------------------------------- |
 | Familiar TypeScript SPA     | Track A (`shops/angular`)                               |
-| Rust/Wasm shop host         | Track B (`shops/leptos-rangular`)                       |
-| Operator back-office sample | `admin/angular` or `admin/leptos-rangular`              |
+| Rust/Wasm shop host         | Track B (`shops/serenade`)                       |
+| Operator back-office sample | `admin/angular` or `admin/serenade`              |
 | Native logistics / stock    | GPUI ops (`make ops-gpui`; partial)                     |
 | Native POS                  | GPUI POS (`make pos-gpui`; partial, not certified)      |
 | Change shared layout/CSS    | `templates/shop/default/` or `templates/admin/default/` |

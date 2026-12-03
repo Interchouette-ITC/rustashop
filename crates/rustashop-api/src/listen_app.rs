@@ -33,6 +33,9 @@ pub struct CommerceListenData {
     pub admin_auth: web::Data<AdminAuthConfig>,
     /// Operator API path segment (sandbox / order WS path).
     pub admin_prefix: String,
+    /// Universal FO state when `RUSTASHOP_SHOP_MODE=universal` and feature enabled.
+    #[cfg(feature = "shop-universal")]
+    pub shop_universal: Option<web::Data<crate::ShopUniversalState>>,
 }
 
 /// Builds the production Actix app: optional `OpenAPI` explorers, WS routes, kernel catch-all.
@@ -57,6 +60,17 @@ pub fn commerce_app(
         .app_data(data.catalog)
         .app_data(data.sandbox_hub)
         .app_data(data.admin_auth);
+    #[cfg(feature = "shop-universal")]
+    let app = if let Some(shop) = data.shop_universal.clone() {
+        app.app_data(shop)
+            .configure(crate::configure_shop_universal)
+            .route("/{file:.*\\.js}", web::get().to(crate::shop_asset))
+            .route("/{file:.*\\.css}", web::get().to(crate::shop_asset))
+            .route("/{file:.*\\.wasm}", web::get().to(crate::shop_asset))
+            .route("/trunk-assets.json", web::get().to(crate::shop_asset))
+    } else {
+        app
+    };
     #[cfg(feature = "openapi-ui")]
     let app = app.configure(|cfg| crate::openapi::configure_openapi_ui(cfg, None));
     app.route("/v1/carts/{id}/ws", web::get().to(cart_ws))

@@ -2,7 +2,7 @@
 
 Native **back-of-house** desktop client: orders (list + status PATCH) and catalog sync
 (products + variant stock from public product detail). Speaks the same Actix admin
-OpenAPI as `admin/angular` / `admin/leptos-rangular`.
+OpenAPI as `admin/angular` / `admin/serenade`.
 
 Not a shop. Not Tauri. Not rangular templates.
 
