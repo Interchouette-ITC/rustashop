@@ -6505,7 +6505,7 @@ dependencies = [
 [[package]]
 name = "serenade-bundle"
 version = "1.0.0"
-source = "git+https://github.com/Interchouette-ITC/Serenade.git?branch=dev#62f422543cea58d5124a6289dede7e9eef9cc682"
+source = "git+https://github.com/Interchouette-ITC/Serenade.git?branch=dev#c25f9d66bf0765961f824465532c989981bcb6db"
 dependencies = [
  "serenade-config",
  "serenade-console",
@@ -6525,7 +6525,7 @@ dependencies = [
 [[package]]
 name = "serenade-cache"
 version = "1.0.0"
-source = "git+https://github.com/Interchouette-ITC/Serenade.git?branch=dev#62f422543cea58d5124a6289dede7e9eef9cc682"
+source = "git+https://github.com/Interchouette-ITC/Serenade.git?branch=dev#c25f9d66bf0765961f824465532c989981bcb6db"
 dependencies = [
  "serenade-di",
  "thiserror 2.0.21",
@@ -6534,7 +6534,7 @@ dependencies = [
 [[package]]
 name = "serenade-component-host"
 version = "1.0.0"
-source = "git+https://github.com/Interchouette-ITC/Serenade.git?branch=dev#62f422543cea58d5124a6289dede7e9eef9cc682"
+source = "git+https://github.com/Interchouette-ITC/Serenade.git?branch=dev#c25f9d66bf0765961f824465532c989981bcb6db"
 dependencies = [
  "thiserror 2.0.21",
  "wasmtime",
@@ -6543,7 +6543,7 @@ dependencies = [
 [[package]]
 name = "serenade-config"
 version = "1.0.0"
-source = "git+https://github.com/Interchouette-ITC/Serenade.git?branch=dev#62f422543cea58d5124a6289dede7e9eef9cc682"
+source = "git+https://github.com/Interchouette-ITC/Serenade.git?branch=dev#c25f9d66bf0765961f824465532c989981bcb6db"
 dependencies = [
  "dotenvy",
  "serde_json",
@@ -6556,7 +6556,7 @@ dependencies = [
 [[package]]
 name = "serenade-console"
 version = "1.0.0"
-source = "git+https://github.com/Interchouette-ITC/Serenade.git?branch=dev#62f422543cea58d5124a6289dede7e9eef9cc682"
+source = "git+https://github.com/Interchouette-ITC/Serenade.git?branch=dev#c25f9d66bf0765961f824465532c989981bcb6db"
 dependencies = [
  "clap",
  "crossterm",
@@ -6570,7 +6570,7 @@ dependencies = [
 [[package]]
 name = "serenade-contracts"
 version = "1.0.0"
-source = "git+https://github.com/Interchouette-ITC/Serenade.git?branch=dev#62f422543cea58d5124a6289dede7e9eef9cc682"
+source = "git+https://github.com/Interchouette-ITC/Serenade.git?branch=dev#c25f9d66bf0765961f824465532c989981bcb6db"
 dependencies = [
  "thiserror 2.0.21",
 ]
@@ -6578,7 +6578,7 @@ dependencies = [
 [[package]]
 name = "serenade-di"
 version = "1.0.0"
-source = "git+https://github.com/Interchouette-ITC/Serenade.git?branch=dev#62f422543cea58d5124a6289dede7e9eef9cc682"
+source = "git+https://github.com/Interchouette-ITC/Serenade.git?branch=dev#c25f9d66bf0765961f824465532c989981bcb6db"
 dependencies = [
  "thiserror 2.0.21",
 ]
@@ -6586,7 +6586,7 @@ dependencies = [
 [[package]]
 name = "serenade-event"
 version = "1.0.0"
-source = "git+https://github.com/Interchouette-ITC/Serenade.git?branch=dev#62f422543cea58d5124a6289dede7e9eef9cc682"
+source = "git+https://github.com/Interchouette-ITC/Serenade.git?branch=dev#c25f9d66bf0765961f824465532c989981bcb6db"
 dependencies = [
  "serenade-di",
  "thiserror 2.0.21",
@@ -6595,7 +6595,7 @@ dependencies = [
 [[package]]
 name = "serenade-expression"
 version = "1.0.0"
-source = "git+https://github.com/Interchouette-ITC/Serenade.git?branch=dev#62f422543cea58d5124a6289dede7e9eef9cc682"
+source = "git+https://github.com/Interchouette-ITC/Serenade.git?branch=dev#c25f9d66bf0765961f824465532c989981bcb6db"
 dependencies = [
  "thiserror 2.0.21",
 ]
@@ -6603,7 +6603,7 @@ dependencies = [
 [[package]]
 name = "serenade-http"
 version = "1.0.0"
-source = "git+https://github.com/Interchouette-ITC/Serenade.git?branch=dev#62f422543cea58d5124a6289dede7e9eef9cc682"
+source = "git+https://github.com/Interchouette-ITC/Serenade.git?branch=dev#c25f9d66bf0765961f824465532c989981bcb6db"
 dependencies = [
  "thiserror 2.0.21",
 ]
@@ -6611,7 +6611,7 @@ dependencies = [
 [[package]]
 name = "serenade-http-actix"
 version = "1.0.0"
-source = "git+https://github.com/Interchouette-ITC/Serenade.git?branch=dev#62f422543cea58d5124a6289dede7e9eef9cc682"
+source = "git+https://github.com/Interchouette-ITC/Serenade.git?branch=dev#c25f9d66bf0765961f824465532c989981bcb6db"
 dependencies = [
  "actix-web",
  "serenade-http",
@@ -6620,7 +6620,7 @@ dependencies = [
 [[package]]
 name = "serenade-http-axum"
 version = "1.0.0"
-source = "git+https://github.com/Interchouette-ITC/Serenade.git?branch=dev#62f422543cea58d5124a6289dede7e9eef9cc682"
+source = "git+https://github.com/Interchouette-ITC/Serenade.git?branch=dev#c25f9d66bf0765961f824465532c989981bcb6db"
 dependencies = [
  "axum",
  "serenade-http",
@@ -6630,7 +6630,7 @@ dependencies = [
 [[package]]
 name = "serenade-http-client"
 version = "1.0.0"
-source = "git+https://github.com/Interchouette-ITC/Serenade.git?branch=dev#62f422543cea58d5124a6289dede7e9eef9cc682"
+source = "git+https://github.com/Interchouette-ITC/Serenade.git?branch=dev#c25f9d66bf0765961f824465532c989981bcb6db"
 dependencies = [
  "serenade-di",
  "thiserror 2.0.21",
@@ -6639,7 +6639,7 @@ dependencies = [
 [[package]]
 name = "serenade-kernel"
 version = "1.0.0"
-source = "git+https://github.com/Interchouette-ITC/Serenade.git?branch=dev#62f422543cea58d5124a6289dede7e9eef9cc682"
+source = "git+https://github.com/Interchouette-ITC/Serenade.git?branch=dev#c25f9d66bf0765961f824465532c989981bcb6db"
 dependencies = [
  "serde",
  "thiserror 2.0.21",
@@ -6648,7 +6648,7 @@ dependencies = [
 [[package]]
 name = "serenade-lock"
 version = "1.0.0"
-source = "git+https://github.com/Interchouette-ITC/Serenade.git?branch=dev#62f422543cea58d5124a6289dede7e9eef9cc682"
+source = "git+https://github.com/Interchouette-ITC/Serenade.git?branch=dev#c25f9d66bf0765961f824465532c989981bcb6db"
 dependencies = [
  "getrandom 0.4.3",
  "serenade-di",
@@ -6658,7 +6658,7 @@ dependencies = [
 [[package]]
 name = "serenade-mailer"
 version = "1.0.0"
-source = "git+https://github.com/Interchouette-ITC/Serenade.git?branch=dev#62f422543cea58d5124a6289dede7e9eef9cc682"
+source = "git+https://github.com/Interchouette-ITC/Serenade.git?branch=dev#c25f9d66bf0765961f824465532c989981bcb6db"
 dependencies = [
  "lettre",
  "serenade-di",
@@ -6668,7 +6668,7 @@ dependencies = [
 [[package]]
 name = "serenade-messenger"
 version = "1.0.0"
-source = "git+https://github.com/Interchouette-ITC/Serenade.git?branch=dev#62f422543cea58d5124a6289dede7e9eef9cc682"
+source = "git+https://github.com/Interchouette-ITC/Serenade.git?branch=dev#c25f9d66bf0765961f824465532c989981bcb6db"
 dependencies = [
  "r2d2",
  "redis",
@@ -6678,7 +6678,7 @@ dependencies = [
 [[package]]
 name = "serenade-notifier"
 version = "1.0.0"
-source = "git+https://github.com/Interchouette-ITC/Serenade.git?branch=dev#62f422543cea58d5124a6289dede7e9eef9cc682"
+source = "git+https://github.com/Interchouette-ITC/Serenade.git?branch=dev#c25f9d66bf0765961f824465532c989981bcb6db"
 dependencies = [
  "serenade-di",
  "thiserror 2.0.21",
@@ -6687,7 +6687,7 @@ dependencies = [
 [[package]]
 name = "serenade-observability"
 version = "1.0.0"
-source = "git+https://github.com/Interchouette-ITC/Serenade.git?branch=dev#62f422543cea58d5124a6289dede7e9eef9cc682"
+source = "git+https://github.com/Interchouette-ITC/Serenade.git?branch=dev#c25f9d66bf0765961f824465532c989981bcb6db"
 dependencies = [
  "opentelemetry",
  "opentelemetry-otlp",
@@ -6703,7 +6703,7 @@ dependencies = [
 [[package]]
 name = "serenade-openapi"
 version = "1.0.0"
-source = "git+https://github.com/Interchouette-ITC/Serenade.git?branch=dev#62f422543cea58d5124a6289dede7e9eef9cc682"
+source = "git+https://github.com/Interchouette-ITC/Serenade.git?branch=dev#c25f9d66bf0765961f824465532c989981bcb6db"
 dependencies = [
  "actix-web",
  "utoipa",
@@ -6716,7 +6716,7 @@ dependencies = [
 [[package]]
 name = "serenade-rate-limiter"
 version = "1.0.0"
-source = "git+https://github.com/Interchouette-ITC/Serenade.git?branch=dev#62f422543cea58d5124a6289dede7e9eef9cc682"
+source = "git+https://github.com/Interchouette-ITC/Serenade.git?branch=dev#c25f9d66bf0765961f824465532c989981bcb6db"
 dependencies = [
  "serenade-di",
  "serenade-http",
@@ -6726,7 +6726,7 @@ dependencies = [
 [[package]]
 name = "serenade-sandbox"
 version = "1.0.0"
-source = "git+https://github.com/Interchouette-ITC/Serenade.git?branch=dev#62f422543cea58d5124a6289dede7e9eef9cc682"
+source = "git+https://github.com/Interchouette-ITC/Serenade.git?branch=dev#c25f9d66bf0765961f824465532c989981bcb6db"
 dependencies = [
  "anyhow",
  "bytes",
@@ -6745,7 +6745,7 @@ dependencies = [
 [[package]]
 name = "serenade-scheduler"
 version = "1.0.0"
-source = "git+https://github.com/Interchouette-ITC/Serenade.git?branch=dev#62f422543cea58d5124a6289dede7e9eef9cc682"
+source = "git+https://github.com/Interchouette-ITC/Serenade.git?branch=dev#c25f9d66bf0765961f824465532c989981bcb6db"
 dependencies = [
  "chrono",
  "cron",
@@ -6758,7 +6758,7 @@ dependencies = [
 [[package]]
 name = "serenade-security"
 version = "1.0.0"
-source = "git+https://github.com/Interchouette-ITC/Serenade.git?branch=dev#62f422543cea58d5124a6289dede7e9eef9cc682"
+source = "git+https://github.com/Interchouette-ITC/Serenade.git?branch=dev#c25f9d66bf0765961f824465532c989981bcb6db"
 dependencies = [
  "argon2",
  "getrandom 0.4.3",
@@ -6773,7 +6773,7 @@ dependencies = [
 [[package]]
 name = "serenade-session"
 version = "1.0.0"
-source = "git+https://github.com/Interchouette-ITC/Serenade.git?branch=dev#62f422543cea58d5124a6289dede7e9eef9cc682"
+source = "git+https://github.com/Interchouette-ITC/Serenade.git?branch=dev#c25f9d66bf0765961f824465532c989981bcb6db"
 dependencies = [
  "getrandom 0.4.3",
  "serenade-http",
@@ -6783,12 +6783,12 @@ dependencies = [
 [[package]]
 name = "serenade-string"
 version = "1.0.0"
-source = "git+https://github.com/Interchouette-ITC/Serenade.git?branch=dev#62f422543cea58d5124a6289dede7e9eef9cc682"
+source = "git+https://github.com/Interchouette-ITC/Serenade.git?branch=dev#c25f9d66bf0765961f824465532c989981bcb6db"
 
 [[package]]
 name = "serenade-validator"
 version = "1.0.0"
-source = "git+https://github.com/Interchouette-ITC/Serenade.git?branch=dev#62f422543cea58d5124a6289dede7e9eef9cc682"
+source = "git+https://github.com/Interchouette-ITC/Serenade.git?branch=dev#c25f9d66bf0765961f824465532c989981bcb6db"
 dependencies = [
  "serenade-messenger",
  "thiserror 2.0.21",
@@ -6797,7 +6797,7 @@ dependencies = [
 [[package]]
 name = "serenade-workflow"
 version = "1.0.0"
-source = "git+https://github.com/Interchouette-ITC/Serenade.git?branch=dev#62f422543cea58d5124a6289dede7e9eef9cc682"
+source = "git+https://github.com/Interchouette-ITC/Serenade.git?branch=dev#c25f9d66bf0765961f824465532c989981bcb6db"
 dependencies = [
  "serenade-expression",
  "thiserror 2.0.21",
