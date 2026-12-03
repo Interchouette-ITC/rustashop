@@ -106,27 +106,30 @@ fn bearer_token(authorization: Option<&str>) -> Option<&str> {
     if raw.is_empty() {
         return None;
     }
-    let rest = raw
+    if let Some(rest) = raw
         .strip_prefix("Bearer ")
         .or_else(|| raw.strip_prefix("bearer "))
-        .unwrap_or_else(|| {
-            if raw.eq_ignore_ascii_case("bearer") {
-                ""
-            } else {
-                raw
-            }
-        });
-    Some(rest.trim())
+    {
+        return Some(rest.trim());
+    }
+    if raw.eq_ignore_ascii_case("bearer") {
+        return Some("");
+    }
+    Some(raw)
 }
 
 /// Request-scoped bearer for forwarding into Actix admin calls.
 static FORWARDED_BEARER: Mutex<Option<String>> = Mutex::new(None);
 
+fn forwarded_guard() -> std::sync::MutexGuard<'static, Option<String>> {
+    FORWARDED_BEARER
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
 /// Sets the bearer used by admin API proxies for the current HTTP bridge call.
 pub fn set_forwarded_bearer(token: Option<String>) {
-    if let Ok(mut guard) = FORWARDED_BEARER.lock() {
-        *guard = token;
-    }
+    *forwarded_guard() = token;
 }
 
 /// Clears the forwarded bearer after the bridge call.
@@ -137,12 +140,23 @@ pub fn clear_forwarded_bearer() {
 /// Reads the forwarded bearer, if any.
 #[must_use]
 pub fn forwarded_bearer() -> Option<String> {
-    FORWARDED_BEARER.lock().ok().and_then(|guard| guard.clone())
+    forwarded_guard().clone()
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    static ENV_LOCK: Mutex<()> = Mutex::new(());
+
+    fn clear_auth_env() {
+        // SAFETY: callers hold `ENV_LOCK`.
+        unsafe {
+            std::env::remove_var(AUDIENCE_ENV);
+            std::env::remove_var(HTTP_TOKEN_ENV);
+            std::env::remove_var(REQUIRE_AUTH_ENV);
+        }
+    }
 
     #[test]
     fn open_allows_missing() {
@@ -157,6 +171,7 @@ mod tests {
         };
         assert!(cfg.check_authorization(None).is_err());
         assert!(cfg.check_authorization(Some("Bearer tok")).is_ok());
+        assert!(cfg.check_authorization(Some("raw-token")).is_ok());
     }
 
     #[test]
@@ -170,7 +185,7 @@ mod tests {
     }
 
     #[test]
-    fn bearer_parse() {
+    fn bearer_parse_all_shapes() {
         assert_eq!(
             bearer_from_authorization(Some("Bearer abc")),
             Some("abc".into())
@@ -179,7 +194,12 @@ mod tests {
             bearer_from_authorization(Some("bearer xyz")),
             Some("xyz".into())
         );
+        assert_eq!(
+            bearer_from_authorization(Some("raw-token")),
+            Some("raw-token".into())
+        );
         assert_eq!(bearer_from_authorization(Some("")), None);
+        assert_eq!(bearer_from_authorization(Some("   ")), None);
         assert_eq!(
             bearer_from_authorization(Some("Bearer")),
             Some(String::new())
@@ -188,26 +208,23 @@ mod tests {
             bearer_from_authorization(Some("Bearer ")),
             Some(String::new())
         );
-        assert_eq!(bearer_from_authorization(Some("   ")), None);
-    }
-
-    #[test]
-    fn lowercase_bearer_and_empty_token() {
+        assert_eq!(
+            bearer_from_authorization(Some("bearer")),
+            Some(String::new())
+        );
         let cfg = HttpAuthConfig {
             require_auth: true,
             http_token: None,
         };
-        assert!(cfg.check_authorization(Some("bearer tok")).is_ok());
         assert!(cfg.check_authorization(Some("Bearer")).is_err());
         assert!(cfg.check_authorization(Some("bearer ")).is_err());
     }
 
     #[test]
     fn audience_from_env_shop_and_admin() {
-        static ENV_LOCK: Mutex<()> = Mutex::new(());
         let _guard = ENV_LOCK.lock().expect("env lock");
-        let previous = std::env::var(AUDIENCE_ENV).ok();
-        // SAFETY: single-threaded under ENV_LOCK for this process key.
+        clear_auth_env();
+        // SAFETY: held under ENV_LOCK.
         unsafe {
             std::env::set_var(AUDIENCE_ENV, "shop");
         }
@@ -224,18 +241,52 @@ mod tests {
             std::env::set_var(AUDIENCE_ENV, "ADMIN");
         }
         assert_eq!(McpAudience::from_env(), McpAudience::Admin);
-        match previous {
-            Some(value) => unsafe { std::env::set_var(AUDIENCE_ENV, value) },
-            None => unsafe { std::env::remove_var(AUDIENCE_ENV) },
-        }
+        clear_auth_env();
+        assert_eq!(McpAudience::from_env(), McpAudience::All);
     }
 
     #[test]
-    fn forwarded_bearer_roundtrip() {
+    fn http_auth_config_from_env() {
+        let _guard = ENV_LOCK.lock().expect("env lock");
+        clear_auth_env();
+        let open = HttpAuthConfig::from_env();
+        assert!(!open.require_auth);
+        assert!(open.http_token.is_none());
+
+        // Empty token is ignored; REQUIRE_AUTH alone enables the envelope.
+        unsafe {
+            std::env::set_var(HTTP_TOKEN_ENV, "");
+            std::env::set_var(REQUIRE_AUTH_ENV, "1");
+        }
+        let required = HttpAuthConfig::from_env();
+        assert!(required.require_auth);
+        assert!(required.http_token.is_none());
+
+        unsafe {
+            std::env::set_var(HTTP_TOKEN_ENV, "envelope-secret");
+            std::env::remove_var(REQUIRE_AUTH_ENV);
+        }
+        let with_token = HttpAuthConfig::from_env();
+        assert!(with_token.require_auth);
+        assert_eq!(with_token.http_token.as_deref(), Some("envelope-secret"));
+        clear_auth_env();
+    }
+
+    #[test]
+    fn forwarded_bearer_roundtrip_and_poison() {
         clear_forwarded_bearer();
         assert_eq!(forwarded_bearer(), None);
         set_forwarded_bearer(Some("fwd".into()));
         assert_eq!(forwarded_bearer(), Some("fwd".into()));
+        clear_forwarded_bearer();
+        assert_eq!(forwarded_bearer(), None);
+
+        let _ = std::panic::catch_unwind(|| {
+            let _guard = FORWARDED_BEARER.lock().expect("lock");
+            panic!("poison forwarded bearer");
+        });
+        set_forwarded_bearer(Some("after-poison".into()));
+        assert_eq!(forwarded_bearer(), Some("after-poison".into()));
         clear_forwarded_bearer();
         assert_eq!(forwarded_bearer(), None);
     }
