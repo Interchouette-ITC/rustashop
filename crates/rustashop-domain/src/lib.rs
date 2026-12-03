@@ -14,7 +14,8 @@ mod product_slug;
 mod repositories;
 
 pub use ai_tools::{
-    TOOLS, ToolDescriptor, ToolEffect, ToolScope, tool_by_name, tools_catalog_json,
+    TOOLS, ToolDescriptor, ToolEffect, ToolExposure, ToolScope, tool_by_name, tools_catalog_json,
+    tools_for_remote_mcp, tools_for_webmcp,
 };
 pub use cart::{Cart, CartLine, CartStatus};
 pub use catalog::{Category, Product, ProductVariant};

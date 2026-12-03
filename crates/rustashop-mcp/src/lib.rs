@@ -6,10 +6,15 @@
 
 #![deny(missing_docs)]
 
+mod auth;
 mod client;
 mod server;
 mod tools;
 
+pub use auth::{
+    AUDIENCE_ENV, HTTP_TOKEN_ENV, HttpAuthConfig, McpAudience, REQUIRE_AUTH_ENV,
+    bearer_from_authorization,
+};
 pub use client::{
     ADMIN_PREFIX_ENV, ADMIN_TOKEN_ENV, ALLOW_COMMIT_ENV, API_BASE_ENV, CommerceClient,
 };
@@ -17,10 +22,10 @@ pub use server::{DEFAULT_HTTP_LISTEN, RustashopMcp, bind_http, mcp_http_kernel, 
 pub use tools::{
     AddCartLineInput, AdminListInput, CartLineRefInput, CreateCartInput, GetCartInput,
     GetProductInput, ListProductsInput, PatchOrderStatusInput, PlaceOrderInput, TOOLS,
-    ToolDescriptor, ToolEffect, ToolScope, add_cart_line_input_example, admin_list_input_example,
-    create_cart_input_example, get_cart_input_example, get_product_input_example,
-    list_products_input_example, patch_order_status_input_example, place_order_input_example,
-    tool_by_name, tools_catalog_json, update_cart_line_input_example,
+    ToolDescriptor, ToolEffect, ToolExposure, ToolScope, add_cart_line_input_example,
+    admin_list_input_example, create_cart_input_example, get_cart_input_example,
+    get_product_input_example, list_products_input_example, patch_order_status_input_example,
+    place_order_input_example, tool_by_name, tools_catalog_json, update_cart_line_input_example,
 };
 
 /// Crate id for workspace and diagnostics checks.

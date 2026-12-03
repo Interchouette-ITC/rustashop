@@ -7,7 +7,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 pub use rustashop_domain::{
-    TOOLS, ToolDescriptor, ToolEffect, ToolScope, tool_by_name, tools_catalog_json,
+    TOOLS, ToolDescriptor, ToolEffect, ToolExposure, ToolScope, tool_by_name, tools_catalog_json,
 };
 
 /// Input for `list_products`.

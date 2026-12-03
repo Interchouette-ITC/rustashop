@@ -25,6 +25,10 @@ pub struct AiToolResponse {
     pub effect: String,
     /// Autonomous agents need human or strict policy approve.
     pub human_approve_for_autonomous: bool,
+    /// Advertised on remote MCP (`/mcp`).
+    pub remote_mcp: bool,
+    /// Advertised on browser `WebMCP` (experimental).
+    pub webmcp: bool,
 }
 
 impl From<&ToolDescriptor> for AiToolResponse {
@@ -37,6 +41,8 @@ impl From<&ToolDescriptor> for AiToolResponse {
             scope: scope_label(tool.scope).to_owned(),
             effect: effect_label(tool.effect).to_owned(),
             human_approve_for_autonomous: tool.human_approve_for_autonomous,
+            remote_mcp: tool.exposure.remote_mcp,
+            webmcp: tool.exposure.webmcp,
         }
     }
 }

@@ -36,6 +36,7 @@ mod session_http;
 mod shop_mode;
 #[cfg(feature = "shop-universal")]
 mod shop_universal;
+mod webmcp;
 
 use actix_web::web;
 
@@ -90,6 +91,10 @@ pub use shop_mode::{SHOP_MODE_ENV, ShopMode, shop_mode_from_env};
 #[cfg(feature = "shop-universal")]
 pub use shop_universal::{
     SHOP_DIST_ENV, ShopUniversalState, configure_shop_universal, shop_asset, shop_dist_dir,
+};
+pub use webmcp::{
+    WEBMCP_JS_PATH, WEBMCP_TOOLS_PATH, WebMcpToolResponse, list_webmcp_tools, webmcp_js_response,
+    webmcp_tools_response,
 };
 
 /// Default bind address when `RUSTASHOP_BIND` is unset.

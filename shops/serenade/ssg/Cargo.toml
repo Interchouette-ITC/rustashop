@@ -28,9 +28,7 @@ reqwest = { version = "0.12", default-features = false, features = [
 ] }
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.151"
-serenade-view = { git = "https://github.com/Interchouette-ITC/Serenade.git", branch = "dev", features = [
-  "leptos-ssr",
-] }
+serenade-view = { version = "1.0.0", features = ["leptos-ssr"] }
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 wasm-bindgen = "0.2"
 web-sys = { version = "0.3", features = [

@@ -39,6 +39,7 @@ use crate::products::{ListProductsQuery, get_product_response, list_products_res
 use crate::public_rate_limit::{PublicWriteRateLimiter, client_key_from_headers};
 use crate::realtime::{CartHub, OrderHub};
 use crate::session_http::{csrf_manager_from_env, try_browser_security_route};
+use crate::webmcp::{webmcp_js_response, webmcp_tools_response};
 use serenade_security::AsyncSessionTokenMiddleware;
 use serenade_session::{AsyncSessionMiddleware, CookieSession, MemorySessionStore, SessionStore};
 use std::sync::Arc;
@@ -65,6 +66,8 @@ const COMMIT_SANDBOX_JOB_ROUTE: &str = "commit_sandbox_job";
 const DISCARD_SANDBOX_JOB_ROUTE: &str = "discard_sandbox_job";
 const LIST_AI_TOOLS_ROUTE: &str = "list_ai_tools";
 const LIST_SHOP_AI_TOOLS_ROUTE: &str = "list_shop_ai_tools";
+const WEBMCP_TOOLS_ROUTE: &str = "webmcp_tools";
+const WEBMCP_JS_ROUTE: &str = "webmcp_js";
 const LIST_AI_PROVIDERS_ROUTE: &str = "list_ai_providers";
 const LIST_AI_PROVIDERS_CATALOG_ROUTE: &str = "list_ai_providers_catalog";
 const TEST_AI_PROVIDER_ROUTE: &str = "test_ai_provider";
@@ -354,6 +357,8 @@ async fn dispatch_operator_route(
         | DISCARD_SANDBOX_JOB_ROUTE => dispatch_sandbox_route(route_name, config, input).await,
         LIST_AI_TOOLS_ROUTE => list_ai_tools_response(&config.admin_auth, input.bearer),
         LIST_SHOP_AI_TOOLS_ROUTE => list_shop_ai_tools_response(),
+        WEBMCP_TOOLS_ROUTE => webmcp_tools_response(),
+        WEBMCP_JS_ROUTE => webmcp_js_response(),
         LIST_AI_PROVIDERS_ROUTE => list_ai_providers_response(&config.admin_auth, input.bearer),
         LIST_AI_PROVIDERS_CATALOG_ROUTE => {
             list_ai_providers_catalog_response(&config.admin_auth, input.bearer)
@@ -798,6 +803,20 @@ fn add_storefront_routes(collection: &mut RouteCollection) {
             Method::Get,
         ))
         .expect("list shop ai tools route");
+    collection
+        .add(Route::with_method(
+            WEBMCP_TOOLS_ROUTE,
+            "/v1/webmcp/tools.json",
+            Method::Get,
+        ))
+        .expect("webmcp tools route");
+    collection
+        .add(Route::with_method(
+            WEBMCP_JS_ROUTE,
+            "/v1/webmcp.js",
+            Method::Get,
+        ))
+        .expect("webmcp js route");
 }
 
 fn add_admin_and_ops_routes(collection: &mut RouteCollection, admin_prefix: &str) {
@@ -1066,6 +1085,11 @@ pub fn configure_serenade_front(cfg: &mut actix_web::web::ServiceConfig, admin_p
         )
         .route("/v1/checkout", actix_web::web::post().to(serenade_dispatch))
         .route("/v1/ai/tools", actix_web::web::get().to(serenade_dispatch))
+        .route(
+            "/v1/webmcp/tools.json",
+            actix_web::web::get().to(serenade_dispatch),
+        )
+        .route("/v1/webmcp.js", actix_web::web::get().to(serenade_dispatch))
         .route("/openapi.json", actix_web::web::get().to(serenade_dispatch))
         .route(&admin_products, actix_web::web::get().to(serenade_dispatch))
         .route(&admin_orders, actix_web::web::get().to(serenade_dispatch))
@@ -1133,6 +1157,34 @@ mod tests {
         let body: HealthResponse = actix_test::read_body_json(resp).await;
         assert_eq!(body.status, "ok");
         assert_eq!(body.kernel, rustashop::kernel_status());
+    }
+
+    #[actix_web::test]
+    async fn webmcp_tools_and_js_via_serenade_kernel() {
+        let app = actix_test::init_service(
+            App::new()
+                .app_data(test_kernel())
+                .configure(|cfg| configure_serenade_front(cfg, DEFAULT_ADMIN_API_PREFIX)),
+        )
+        .await;
+
+        let tools_req = actix_test::TestRequest::get()
+            .uri("/v1/webmcp/tools.json")
+            .to_request();
+        let tools_resp = actix_test::call_service(&app, tools_req).await;
+        assert!(tools_resp.status().is_success());
+        let tools_body = actix_test::read_body(tools_resp).await;
+        let tools_text = std::str::from_utf8(&tools_body).expect("utf8");
+        assert!(tools_text.contains("list_products"));
+
+        let js_req = actix_test::TestRequest::get()
+            .uri("/v1/webmcp.js")
+            .to_request();
+        let js_resp = actix_test::call_service(&app, js_req).await;
+        assert!(js_resp.status().is_success());
+        let js_body = actix_test::read_body(js_resp).await;
+        let js_text = std::str::from_utf8(&js_body).expect("utf8");
+        assert!(js_text.contains("/v1/webmcp/tools.json"));
     }
 
     #[actix_web::test]

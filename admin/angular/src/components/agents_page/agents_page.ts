@@ -12,6 +12,14 @@ import {
 })
 export class AgentsPage {
   protected readonly tagline =
-    "Operator AI tools and providers. Full panel grows with the shared template.";
+    "Operator AI tools, MCP connect, and providers. Shared template with the Serenade admin.";
   protected readonly sandboxHref = "/sandbox";
+  protected readonly mcpUrl = "http://127.0.0.1:8090/mcp";
+  protected readonly mcpSnippet = `{
+  "mcpServers": {
+    "rustashop": {
+      "url": "http://127.0.0.1:8090/mcp"
+    }
+  }
+}`;
 }
