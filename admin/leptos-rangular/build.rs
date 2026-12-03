@@ -1,39 +1,95 @@
-use std::fmt::Write as _;
+//! Stage Host-dialect panels and compile them with `rangular-build`.
+//!
+//! Panel SCSS for pages still rendered as hand-written Leptos views is folded
+//! into the global stylesheet until those HTML templates are Host-dialect.
+
+use std::fs;
+use std::os::unix::fs::symlink;
 use std::path::{Path, PathBuf};
 
-fn main() {
-    let manifest = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
-    let template_root = rustashop_template_admin_default::root();
-    std::fs::create_dir_all(manifest.join("generated")).expect("create generated");
-    let css_out = manifest.join("generated/components.css");
+use rangular_build::{Config, HeadComponentAdapter, build};
 
+/// Panels whose HTML already compiles under the Host dialect (none yet).
+const AOT_PANELS: &[&str] = &[];
+
+/// SCSS still applied while page bodies remain hand-written Leptos.
+const STYLE_ONLY_PANELS: &[&str] = &["admin_shell", "orders_page", "products_page"];
+
+fn main() {
+    let manifest = PathBuf::from(std::env::var("CARGO_MANIFEST_DIR").expect("CARGO_MANIFEST_DIR"));
+    let template_root = rustashop_template_admin_default::root();
     println!("cargo:rerun-if-changed={}", template_root.display());
 
-    let mut css = String::from("/* Generated from templates/admin/default - do not edit. */\n");
-    append_scss(&mut css, "tokens", &template_root.join("tokens.scss"));
-    append_scss(&mut css, "chrome", &template_root.join("chrome.scss"));
-    // `admin.scss` / `bootstrap.scss` need Angular Sass load paths (Node bootstrap).
-    // Chrome already defines `.admin` layout used by Leptos pages.
-    for panel in ["admin_shell", "orders_page", "products_page"] {
-        append_scss(
+    let generated = manifest.join("generated");
+    fs::create_dir_all(&generated).expect("create generated");
+
+    let stage = generated.join("aot");
+    stage_panels(&stage, &template_root, AOT_PANELS);
+
+    write_global_scss(
+        &generated.join("global.scss"),
+        &template_root,
+        STYLE_ONLY_PANELS,
+    );
+
+    let head = template_root.join("head.html");
+    println!("cargo:rerun-if-changed={}", head.display());
+
+    build(
+        Config::new("generated/aot", "generated/components.css")
+            .global_scss("generated/global.scss")
+            .head(head)
+            .head_adapter(HeadComponentAdapter::new(
+                "serenade_view::ManagedTitle",
+                "serenade_view::ManagedMeta",
+                "serenade_view::ManagedLink",
+            )),
+    );
+}
+
+fn stage_panels(stage: &Path, template_root: &Path, panels: &[&str]) {
+    let _ = fs::remove_dir_all(stage);
+    fs::create_dir_all(stage).unwrap_or_else(|err| {
+        panic!("create {}: {err}", stage.display());
+    });
+    for panel in panels {
+        let target = template_root.join(panel);
+        let link = stage.join(panel);
+        if link.exists() || link.symlink_metadata().is_ok() {
+            let _ = fs::remove_file(&link);
+            let _ = fs::remove_dir_all(&link);
+        }
+        symlink(&target, &link).unwrap_or_else(|err| {
+            panic!(
+                "symlink {} -> {}: {err}",
+                link.display(),
+                target.display()
+            );
+        });
+    }
+}
+
+fn write_global_scss(path: &Path, template_root: &Path, extra_panel_scss: &[&str]) {
+    let mut css = String::from("/* Generated global SCSS for Leptos admin host. */\n");
+    for name in ["tokens", "chrome"] {
+        append_file(&mut css, &template_root.join(format!("{name}.scss")));
+    }
+    for panel in extra_panel_scss {
+        append_file(
             &mut css,
-            panel,
             &rustashop_template_admin_default::component_file(panel, "scss"),
         );
     }
-
-    std::fs::write(&css_out, css).unwrap_or_else(|err| {
-        panic!("write {}: {err}", css_out.display());
+    fs::write(path, css).unwrap_or_else(|err| {
+        panic!("write {}: {err}", path.display());
     });
 }
 
-fn append_scss(css: &mut String, label: &str, scss_path: &Path) {
-    let scss = std::fs::read_to_string(scss_path).unwrap_or_else(|err| {
-        panic!("read {}: {err}", scss_path.display());
+fn append_file(out: &mut String, path: &Path) {
+    let body = fs::read_to_string(path).unwrap_or_else(|err| {
+        panic!("read {}: {err}", path.display());
     });
-    let result = rangular::css::compile_scss(&scss);
-    assert!(result.ok(), "{label}.scss: {:?}", result.issues);
-    let _ = write!(css, "\n/* --- {label} --- */\n");
-    css.push_str(&result.css);
-    css.push('\n');
+    out.push('\n');
+    out.push_str(&body);
+    out.push('\n');
 }

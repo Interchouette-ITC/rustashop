@@ -1,66 +1,84 @@
-use std::fmt::Write as _;
+//! Stage Host-dialect panels and compile them with `rangular-build`.
+//!
+//! Angular-shaped panels stay under `templates/shop/default` until rewritten;
+//! only staged names are AOT-compiled for this CSR host.
+
+use std::fs;
+use std::os::unix::fs::symlink;
 use std::path::{Path, PathBuf};
 
-fn main() {
-    let manifest = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
-    let template_root = rustashop_template_shop_default::root();
-    let template_id = rustashop_template_shop_default::id();
-    std::fs::create_dir_all(manifest.join("generated")).expect("create generated");
-    let css_out = manifest.join("generated/components.css");
-    let out_dir = Path::new(&std::env::var("OUT_DIR").expect("OUT_DIR")).join("rangular");
-    std::fs::create_dir_all(&out_dir).expect("create rangular OUT_DIR");
+use rangular_build::{build, Config, HeadComponentAdapter};
 
+/// Panels whose HTML already compiles under the Host dialect.
+const AOT_PANELS: &[&str] = &["product_card", "checkout_page"];
+
+fn main() {
+    let manifest = PathBuf::from(std::env::var("CARGO_MANIFEST_DIR").expect("CARGO_MANIFEST_DIR"));
+    let template_root = rustashop_template_shop_default::root();
     println!("cargo:rerun-if-changed={}", template_root.display());
 
-    let mut css = String::from("/* Generated from templates/shop/default - do not edit. */\n");
-    append_scss(&mut css, "tokens", &template_root.join("tokens.scss"));
-    append_scss(&mut css, "chrome", &template_root.join("chrome.scss"));
+    let generated = manifest.join("generated");
+    fs::create_dir_all(&generated).expect("create generated");
 
-    css.push_str("\n@layer components {\n");
-    let panels = [("product_card", "product_card_view")];
-    for (dir, fn_name) in panels {
-        compile_template_panel(template_id, &out_dir, &mut css, dir, fn_name);
-    }
-    css.push_str("}\n");
+    let stage = generated.join("aot");
+    stage_panels(&stage, &template_root, AOT_PANELS);
 
-    std::fs::write(&css_out, css).unwrap_or_else(|err| {
-        panic!("write {}: {err}", css_out.display());
-    });
-}
+    write_global_scss(&generated.join("global.scss"), &template_root, &[]);
 
-fn compile_template_panel(
-    template_id: &str,
-    out_dir: &Path,
-    css: &mut String,
-    dir: &str,
-    fn_name: &str,
-) {
-    append_scss(
-        css,
-        dir,
-        &rustashop_template_shop_default::component_file(dir, "scss"),
+    let head = template_root.join("head.html");
+    println!("cargo:rerun-if-changed={}", head.display());
+
+    build(
+        Config::new("generated/aot", "generated/components.css")
+            .global_scss("generated/global.scss")
+            .head(head)
+            .head_adapter(HeadComponentAdapter::new(
+                "serenade_view::ManagedTitle",
+                "serenade_view::ManagedMeta",
+                "serenade_view::ManagedLink",
+            )),
     );
+}
 
-    let html_path = rustashop_template_shop_default::component_file(dir, "html");
-    let html = std::fs::read_to_string(&html_path).unwrap_or_else(|err| {
-        panic!("read {}: {err}", html_path.display());
+fn stage_panels(stage: &Path, template_root: &Path, panels: &[&str]) {
+    let _ = fs::remove_dir_all(stage);
+    fs::create_dir_all(stage).unwrap_or_else(|err| {
+        panic!("create {}: {err}", stage.display());
     });
-    let source = format!("templates/shop/{template_id}/{dir}/{dir}.html");
-    let aot = rangular::aot::compile_named(&html, &source, fn_name);
-    assert!(aot.ok(), "{dir}.html: {:?}", aot.issues);
-    let rs_path = out_dir.join(format!("{fn_name}.rs"));
-    std::fs::write(&rs_path, &aot.code).unwrap_or_else(|err| {
-        panic!("write {}: {err}", rs_path.display());
+    for panel in panels {
+        let target = template_root.join(panel);
+        let link = stage.join(panel);
+        if link.exists() || link.symlink_metadata().is_ok() {
+            let _ = fs::remove_file(&link);
+            let _ = fs::remove_dir_all(&link);
+        }
+        symlink(&target, &link).unwrap_or_else(|err| {
+            panic!("symlink {} -> {}: {err}", link.display(), target.display());
+        });
+    }
+}
+
+fn write_global_scss(path: &Path, template_root: &Path, extra_panel_scss: &[&str]) {
+    let mut css = String::from("/* Generated global SCSS for Leptos shop host. */\n");
+    for name in ["tokens", "chrome"] {
+        append_file(&mut css, &template_root.join(format!("{name}.scss")));
+    }
+    for panel in extra_panel_scss {
+        append_file(
+            &mut css,
+            &rustashop_template_shop_default::component_file(panel, "scss"),
+        );
+    }
+    fs::write(path, css).unwrap_or_else(|err| {
+        panic!("write {}: {err}", path.display());
     });
 }
 
-fn append_scss(css: &mut String, label: &str, scss_path: &Path) {
-    let scss = std::fs::read_to_string(scss_path).unwrap_or_else(|err| {
-        panic!("read {}: {err}", scss_path.display());
+fn append_file(out: &mut String, path: &Path) {
+    let body = fs::read_to_string(path).unwrap_or_else(|err| {
+        panic!("read {}: {err}", path.display());
     });
-    let result = rangular::css::compile_scss(&scss);
-    assert!(result.ok(), "{label}.scss: {:?}", result.issues);
-    let _ = write!(css, "\n/* --- {label} --- */\n");
-    css.push_str(&result.css);
-    css.push('\n');
+    out.push('\n');
+    out.push_str(&body);
+    out.push('\n');
 }

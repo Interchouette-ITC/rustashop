@@ -4,7 +4,7 @@ use leptos_router::path;
 
 use crate::cart::CartCtx;
 use crate::order::OrderCtx;
-use crate::pages::{CartPage, CatalogPage, CheckoutPage, ProductDetailPage};
+use crate::pages::{CartPage, CatalogPage, CheckoutPage, DiscoverPage, ProductDetailPage};
 use crate::shell::ShopShell;
 
 /// Host root: router + shell (Angular analog: `rs-root` → shell → outlet).
@@ -20,6 +20,7 @@ pub fn App() -> impl IntoView {
                     view! { <p class="shop__tagline">"Not found"</p> }
                 }>
                     <Route path=path!("/") view=CatalogPage />
+                    <Route path=path!("/discover") view=DiscoverPage />
                     <Route path=path!("/products/:id") view=ProductDetailPage />
                     <Route path=path!("/cart") view=CartPage />
                     <Route path=path!("/checkout/:orderId") view=CheckoutPage />

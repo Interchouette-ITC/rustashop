@@ -4,6 +4,7 @@ use leptos_router::hooks::use_params_map;
 
 use crate::api::{self, ProductDetail, ProductVariant};
 use crate::cart::use_cart;
+use crate::head::HeadCtx;
 
 struct DetailViewModel {
     error: Option<String>,
@@ -29,6 +30,7 @@ struct AddFormModel {
 pub fn ProductDetailPage() -> impl IntoView {
     let params = use_params_map();
     let cart = use_cart();
+    let head = HeadCtx::expect();
     let product = RwSignal::new(None::<ProductDetail>);
     let loading = RwSignal::new(true);
     let error = RwSignal::new(None::<String>);
@@ -47,6 +49,11 @@ pub fn ProductDetailPage() -> impl IntoView {
             notice.set(None);
             match api::get_product(&id).await {
                 Ok(detail) => {
+                    head.set_product(
+                        &detail.name,
+                        &detail.id,
+                        detail.description.as_deref(),
+                    );
                     selected_variant.set(first_variant_id(&detail));
                     product.set(Some(detail));
                 }

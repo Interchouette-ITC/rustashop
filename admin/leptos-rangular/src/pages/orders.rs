@@ -2,15 +2,21 @@ use leptos::prelude::*;
 use wasm_bindgen::JsCast;
 
 use crate::api::{self, ORDER_STATUSES, Order};
+use crate::head::HeadCtx;
 use crate::token::use_token;
 
 /// Orders list + status PATCH (Angular `orders_page` analog).
 #[component]
 pub fn OrdersPage() -> impl IntoView {
     let tokens = use_token();
+    let head = HeadCtx::expect();
     let orders = RwSignal::new(Vec::<Order>::new());
     let busy = RwSignal::new(false);
     let error = RwSignal::new(Option::<String>::None);
+
+    Effect::new(move |_| {
+        head.set_orders();
+    });
 
     let load = move || {
         let token = tokens.token.get();

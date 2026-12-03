@@ -1,15 +1,21 @@
 use leptos::prelude::*;
 
 use crate::api::{self, Product};
+use crate::head::HeadCtx;
 use crate::token::use_token;
 
 /// Products list (Angular `products_page` analog).
 #[component]
 pub fn ProductsPage() -> impl IntoView {
     let tokens = use_token();
+    let head = HeadCtx::expect();
     let products = RwSignal::new(Vec::<Product>::new());
     let busy = RwSignal::new(false);
     let error = RwSignal::new(Option::<String>::None);
+
+    Effect::new(move |_| {
+        head.set_products();
+    });
 
     let reload = move || {
         let token = tokens.token.get();

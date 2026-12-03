@@ -2,13 +2,19 @@ use leptos::prelude::*;
 
 use crate::api::{self, Product};
 use crate::components::ProductCardPanel;
+use crate::head::HeadCtx;
 
 /// Catalog from `GET /v1/products` (shared API with Angular).
 #[component]
 pub fn CatalogPage() -> impl IntoView {
+    let head = HeadCtx::expect();
     let products = RwSignal::new(Vec::<Product>::new());
     let loading = RwSignal::new(true);
     let error = RwSignal::new(None::<String>);
+
+    Effect::new(move |_| {
+        head.set_catalog();
+    });
 
     Effect::new(move |_| {
         leptos::task::spawn_local(async move {
