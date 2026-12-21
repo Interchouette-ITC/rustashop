@@ -56,6 +56,6 @@
     "msgpackr-extract@3.0.7": true
   },
   "overrides": {
-    "vite": "8.3.5"
+    "vite": "8.3.8"
   }
 }

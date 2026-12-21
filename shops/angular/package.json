@@ -58,7 +58,7 @@
     "openapi-typescript": {
       "typescript": "$typescript"
     },
-    "vite": "8.3.5"
+    "vite": "8.3.8"
   },
   "allowScripts": {
     "@parcel/watcher@2.6.0": true,
