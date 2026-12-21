@@ -56,11 +56,10 @@ async fn main() -> Result<()> {
             .map_err(|err| anyhow::anyhow!("{err}"))?;
     } else {
         tracing::info!("rustashop-mcp starting (stdio)");
-        let service = RustashopMcp::from_env()
+        RustashopMcp::from_env()
             .serve(stdio())
             .await
-            .map_err(|err| anyhow::anyhow!("{err}"))?;
-        service
+            .map_err(|err| anyhow::anyhow!("{err}"))?
             .waiting()
             .await
             .map_err(|err| anyhow::anyhow!("{err}"))?;
