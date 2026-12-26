@@ -1,6 +1,6 @@
 services:
   postgres:
-    image: postgres:16-alpine
+    image: postgres:19-alpine
     container_name: rustashop-postgres
     environment:
       POSTGRES_USER: rustashop
@@ -9,7 +9,7 @@ services:
     ports:
       - "5432:5432"
     volumes:
-      - rustashop_pgdata:/var/lib/postgresql/data
+      - rustashop_pgdata:/var/lib/postgresql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U rustashop -d rustashop"]
       interval: 5s
