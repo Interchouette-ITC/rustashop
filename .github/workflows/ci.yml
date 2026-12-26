@@ -123,7 +123,7 @@ jobs:
     timeout-minutes: 20
     services:
       postgres:
-        image: postgres:16-alpine
+        image: postgres:19-alpine
         env:
           POSTGRES_USER: rustashop
           POSTGRES_PASSWORD: rustashop
@@ -541,7 +541,7 @@ jobs:
     timeout-minutes: 30
     services:
       postgres:
-        image: postgres:16-alpine
+        image: postgres:19-alpine
         env:
           POSTGRES_USER: rustashop
           POSTGRES_PASSWORD: rustashop
