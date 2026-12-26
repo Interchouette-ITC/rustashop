@@ -230,11 +230,14 @@ impl SeaOrmCatalogRepository {
 
     /// Deletes a product and its variants while keeping existing order line snapshots.
     ///
+    /// Removes matching `cart_line` rows from both open and checked-out carts in the
+    /// same transaction so customer carts never block admin deletions.
+    /// Returns the IDs of affected open carts so callers can broadcast updates.
+    ///
     /// # Errors
     ///
-    /// Returns [`PersistenceError::NotFound`] when missing,
-    /// [`PersistenceError::Conflict`] when referenced by an open cart, or DB errors.
-    pub async fn delete_product(&self, product_id: &str) -> Result<(), PersistenceError> {
+    /// Returns [`PersistenceError::NotFound`] when missing, or DB errors.
+    pub async fn delete_product(&self, product_id: &str) -> Result<Vec<String>, PersistenceError> {
         let uuid = parse_uuid(product_id)?;
         let txn = self.db.begin().await.map_err(|error| internal(&error))?;
         let exists = product::Entity::find_by_id(uuid)
@@ -256,7 +259,7 @@ impl SeaOrmCatalogRepository {
             .into_iter()
             .map(|row| row.id)
             .collect();
-        cleanup_cart_lines_for_variants(&txn, &variant_ids).await?;
+        let affected_open_carts = cleanup_cart_lines_for_variants(&txn, &variant_ids).await?;
 
         product::Entity::delete_by_id(uuid)
             .exec(&txn)
@@ -264,7 +267,7 @@ impl SeaOrmCatalogRepository {
             .map_err(|error| map_catalog_db_error(&error))?;
 
         txn.commit().await.map_err(|error| internal(&error))?;
-        Ok(())
+        Ok(affected_open_carts)
     }
 
     /// Creates a new variant attached to `product_id`.
@@ -318,15 +321,18 @@ impl SeaOrmCatalogRepository {
 
     /// Deletes a variant belonging to `product_id` while preserving order line snapshots.
     ///
+    /// Removes matching `cart_line` rows from both open and checked-out carts in the
+    /// same transaction so customer carts never block admin deletions.
+    /// Returns the IDs of affected open carts so callers can broadcast updates.
+    ///
     /// # Errors
     ///
-    /// Returns [`PersistenceError::NotFound`] when missing,
-    /// [`PersistenceError::Conflict`] when referenced by an open cart, or DB errors.
+    /// Returns [`PersistenceError::NotFound`] when missing, or DB errors.
     pub async fn delete_variant(
         &self,
         product_id: &str,
         variant_id: &str,
-    ) -> Result<(), PersistenceError> {
+    ) -> Result<Vec<String>, PersistenceError> {
         let product_uuid = parse_uuid(product_id)?;
         let variant_uuid = parse_uuid(variant_id)?;
         let txn = self.db.begin().await.map_err(|error| internal(&error))?;
@@ -342,13 +348,13 @@ impl SeaOrmCatalogRepository {
                 id: variant_id.to_owned(),
             });
         }
-        cleanup_cart_lines_for_variants(&txn, &[variant_uuid]).await?;
+        let affected_open_carts = cleanup_cart_lines_for_variants(&txn, &[variant_uuid]).await?;
         product_variant::Entity::delete_by_id(variant_uuid)
             .exec(&txn)
             .await
             .map_err(|error| map_catalog_db_error(&error))?;
         txn.commit().await.map_err(|error| internal(&error))?;
-        Ok(())
+        Ok(affected_open_carts)
     }
 }
 
@@ -465,9 +471,9 @@ async fn update_variant_conn<C: ConnectionTrait>(
 async fn cleanup_cart_lines_for_variants<C: ConnectionTrait>(
     db: &C,
     variant_ids: &[Uuid],
-) -> Result<(), PersistenceError> {
+) -> Result<Vec<String>, PersistenceError> {
     if variant_ids.is_empty() {
-        return Ok(());
+        return Ok(Vec::new());
     }
     let lines = cart_line::Entity::find()
         .filter(cart_line::Column::VariantId.is_in(variant_ids.iter().copied()))
@@ -475,26 +481,27 @@ async fn cleanup_cart_lines_for_variants<C: ConnectionTrait>(
         .await
         .map_err(|error| internal(&error))?;
     if lines.is_empty() {
-        return Ok(());
+        return Ok(Vec::new());
     }
     let cart_ids: Vec<Uuid> = lines.iter().map(|line| line.cart_id).collect();
-    let carts = cart::Entity::find()
+    let mut open_cart_ids: Vec<String> = cart::Entity::find()
         .filter(cart::Column::Id.is_in(cart_ids))
+        .filter(cart::Column::Status.eq("open"))
         .all(db)
         .await
-        .map_err(|error| internal(&error))?;
-    if carts.iter().any(|c| c.status == "open") {
-        return Err(PersistenceError::Conflict {
-            constraint: "cart_line_variant_in_use",
-        });
-    }
+        .map_err(|error| internal(&error))?
+        .into_iter()
+        .map(|c| c.id.to_string())
+        .collect();
+    open_cart_ids.sort();
+    open_cart_ids.dedup();
     let line_ids: Vec<Uuid> = lines.into_iter().map(|line| line.id).collect();
     cart_line::Entity::delete_many()
         .filter(cart_line::Column::Id.is_in(line_ids))
         .exec(db)
         .await
         .map_err(|error| internal(&error))?;
-    Ok(())
+    Ok(open_cart_ids)
 }
 
 fn invalid_input(message: &str) -> PersistenceError {

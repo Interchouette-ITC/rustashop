@@ -247,15 +247,15 @@ impl SqlxCatalogRepository {
 
     /// Deletes a product and its variants while keeping existing order line snapshots.
     ///
-    /// Rejects deletion with [`PersistenceError::Conflict`] if any variant is
-    /// currently in an `open` cart. Removes `cart_line` rows only from
-    /// `checked_out` carts so historical orders keep their immutable `order_line` snapshots.
+    /// Removes matching `cart_line` rows from both open and checked-out carts in the
+    /// same transaction so customer carts never block admin deletions. Historical
+    /// `order_line` snapshots stay intact with `variant_id` set to `NULL`.
+    /// Returns the IDs of affected open carts so callers can broadcast updates.
     ///
     /// # Errors
     ///
-    /// Returns [`PersistenceError::NotFound`] when missing,
-    /// [`PersistenceError::Conflict`] when referenced by an open cart, or DB errors.
-    pub async fn delete_product(&self, product_id: &str) -> Result<(), PersistenceError> {
+    /// Returns [`PersistenceError::NotFound`] when missing, or DB errors.
+    pub async fn delete_product(&self, product_id: &str) -> Result<Vec<String>, PersistenceError> {
         let mut tx = self.pool.begin().await.map_err(|error| internal(&error))?;
         let exists = sqlx::query_scalar::<_, bool>(
             "SELECT EXISTS(SELECT 1 FROM product WHERE id = $1::uuid)",
@@ -271,29 +271,22 @@ impl SqlxCatalogRepository {
             });
         }
 
-        let in_open_cart = sqlx::query_scalar::<_, bool>(
-            "SELECT EXISTS(
-                SELECT 1
-                FROM cart_line cl
-                JOIN cart c ON c.id = cl.cart_id
-                JOIN product_variant pv ON pv.id = cl.variant_id
-                WHERE pv.product_id = $1::uuid AND c.status = 'open'
-            )",
+        let affected_open_carts: Vec<String> = sqlx::query_scalar(
+            "SELECT DISTINCT cl.cart_id::text
+             FROM cart_line cl
+             JOIN cart c ON c.id = cl.cart_id
+             JOIN product_variant pv ON pv.id = cl.variant_id
+             WHERE pv.product_id = $1::uuid AND c.status = 'open'
+             ORDER BY cl.cart_id::text",
         )
         .bind(product_id)
-        .fetch_one(&mut *tx)
+        .fetch_all(&mut *tx)
         .await
         .map_err(|error| map_db_error(&error))?;
-        if in_open_cart {
-            return Err(PersistenceError::Conflict {
-                constraint: "cart_line_variant_in_use",
-            });
-        }
 
         sqlx::query(
             "DELETE FROM cart_line
-             WHERE cart_id IN (SELECT id FROM cart WHERE status = 'checked_out')
-               AND variant_id IN (SELECT id FROM product_variant WHERE product_id = $1::uuid)",
+             WHERE variant_id IN (SELECT id FROM product_variant WHERE product_id = $1::uuid)",
         )
         .bind(product_id)
         .execute(&mut *tx)
@@ -307,7 +300,7 @@ impl SqlxCatalogRepository {
             .map_err(|error| map_catalog_db_error(&error))?;
 
         tx.commit().await.map_err(|error| internal(&error))?;
-        Ok(())
+        Ok(affected_open_carts)
     }
 
     /// Creates a new variant attached to `product_id`.
@@ -360,15 +353,18 @@ impl SqlxCatalogRepository {
 
     /// Deletes a variant belonging to `product_id` while preserving order line snapshots.
     ///
+    /// Removes matching `cart_line` rows from both open and checked-out carts in the
+    /// same transaction so customer carts never block admin deletions.
+    /// Returns the IDs of affected open carts so callers can broadcast updates.
+    ///
     /// # Errors
     ///
-    /// Returns [`PersistenceError::NotFound`] when missing,
-    /// [`PersistenceError::Conflict`] when referenced by an open cart, or DB errors.
+    /// Returns [`PersistenceError::NotFound`] when missing, or DB errors.
     pub async fn delete_variant(
         &self,
         product_id: &str,
         variant_id: &str,
-    ) -> Result<(), PersistenceError> {
+    ) -> Result<Vec<String>, PersistenceError> {
         let mut tx = self.pool.begin().await.map_err(|error| internal(&error))?;
         let exists = sqlx::query_scalar::<_, bool>(
             "SELECT EXISTS(
@@ -387,33 +383,23 @@ impl SqlxCatalogRepository {
             });
         }
 
-        let in_open_cart = sqlx::query_scalar::<_, bool>(
-            "SELECT EXISTS(
-                SELECT 1
-                FROM cart_line cl
-                JOIN cart c ON c.id = cl.cart_id
-                WHERE cl.variant_id = $1::uuid AND c.status = 'open'
-            )",
+        let affected_open_carts: Vec<String> = sqlx::query_scalar(
+            "SELECT DISTINCT cl.cart_id::text
+             FROM cart_line cl
+             JOIN cart c ON c.id = cl.cart_id
+             WHERE cl.variant_id = $1::uuid AND c.status = 'open'
+             ORDER BY cl.cart_id::text",
         )
         .bind(variant_id)
-        .fetch_one(&mut *tx)
+        .fetch_all(&mut *tx)
         .await
         .map_err(|error| map_db_error(&error))?;
-        if in_open_cart {
-            return Err(PersistenceError::Conflict {
-                constraint: "cart_line_variant_in_use",
-            });
-        }
 
-        sqlx::query(
-            "DELETE FROM cart_line
-             WHERE cart_id IN (SELECT id FROM cart WHERE status = 'checked_out')
-               AND variant_id = $1::uuid",
-        )
-        .bind(variant_id)
-        .execute(&mut *tx)
-        .await
-        .map_err(|error| map_db_error(&error))?;
+        sqlx::query("DELETE FROM cart_line WHERE variant_id = $1::uuid")
+            .bind(variant_id)
+            .execute(&mut *tx)
+            .await
+            .map_err(|error| map_db_error(&error))?;
 
         sqlx::query("DELETE FROM product_variant WHERE id = $1::uuid AND product_id = $2::uuid")
             .bind(variant_id)
@@ -423,7 +409,7 @@ impl SqlxCatalogRepository {
             .map_err(|error| map_catalog_db_error(&error))?;
 
         tx.commit().await.map_err(|error| internal(&error))?;
-        Ok(())
+        Ok(affected_open_carts)
     }
 }
 

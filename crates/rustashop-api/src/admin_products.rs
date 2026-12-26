@@ -14,11 +14,13 @@ use serenade_http::Response;
 use utoipa::{IntoParams, ToSchema};
 
 use crate::admin_auth::AdminAuthConfig;
+use crate::carts::CartResponse;
 use crate::catalog_cache::CatalogCache;
 use crate::error::{ApiError, ErrorBody, api_error_json_response, json_response};
 use crate::products::{
     ProductDetailResponse, ProductListResponse, ProductResponse, ProductVariantResponse,
 };
+use crate::realtime::{CartHub, CartRealtimeEvent};
 use crate::request_param::ensure_request_param;
 
 const DEFAULT_LIMIT: u32 = 20;
@@ -388,9 +390,6 @@ fn catalog_persist_error_response(error: &PersistenceError) -> Response {
         let message = match *constraint {
             "product_slug" => "a product with this slug already exists",
             "product_variant_sku" => "a variant with this SKU already exists",
-            "cart_line_variant_in_use" => {
-                "cannot delete while referenced by an active cart; disable the product instead"
-            }
             _ => "conflict",
         };
         return json_response(
@@ -407,6 +406,23 @@ fn catalog_persist_error_response(error: &PersistenceError) -> Response {
 fn invalidate_cache(cache: Option<&CatalogCache>) {
     if let Some(cache) = cache {
         let _ = cache.invalidate_catalog();
+    }
+}
+
+async fn broadcast_affected_carts(
+    catalog: &CatalogRepository,
+    cart_hub: Option<&CartHub>,
+    affected_open_carts: &[String],
+) {
+    let Some(hub) = cart_hub else {
+        return;
+    };
+    for cart_id in affected_open_carts {
+        if let Ok(Some(cart)) = catalog.find_cart_by_id(cart_id).await
+            && let Ok(dto) = CartResponse::try_from_cart(cart)
+        {
+            hub.publish(&CartRealtimeEvent::updated(dto));
+        }
     }
 }
 
@@ -537,13 +553,14 @@ pub async fn patch_admin_product_response(
     }
 }
 
-/// Deletes a product without breaking historical order line snapshots.
+/// Deletes a product, clears matching cart lines, and preserves order snapshots.
 pub async fn delete_admin_product_response(
     auth: &AdminAuthConfig,
     bearer: Option<&str>,
     catalog: &CatalogRepository,
     product_id: &str,
     cache: Option<&CatalogCache>,
+    cart_hub: Option<&CartHub>,
 ) -> Response {
     if let Err(error) = auth.authorize_bearer(bearer) {
         return api_error_json_response(&error);
@@ -552,8 +569,9 @@ pub async fn delete_admin_product_response(
         return api_error_json_response(&error);
     }
     match catalog.delete_product(product_id).await {
-        Ok(()) => {
+        Ok(affected_open_carts) => {
             invalidate_cache(cache);
+            broadcast_affected_carts(catalog, cart_hub, &affected_open_carts).await;
             Response::new(204)
         }
         Err(error) => catalog_persist_error_response(&error),
@@ -628,7 +646,7 @@ pub async fn patch_admin_variant_response(
     }
 }
 
-/// Deletes a variant belonging to `product_id` without breaking order snapshots.
+/// Deletes a variant belonging to `product_id`, clears matching cart lines, and preserves order snapshots.
 pub async fn delete_admin_variant_response(
     auth: &AdminAuthConfig,
     bearer: Option<&str>,
@@ -636,6 +654,7 @@ pub async fn delete_admin_variant_response(
     product_id: &str,
     variant_id: &str,
     cache: Option<&CatalogCache>,
+    cart_hub: Option<&CartHub>,
 ) -> Response {
     if let Err(error) = auth.authorize_bearer(bearer) {
         return api_error_json_response(&error);
@@ -647,8 +666,9 @@ pub async fn delete_admin_variant_response(
         return api_error_json_response(&error);
     }
     match catalog.delete_variant(product_id, variant_id).await {
-        Ok(()) => {
+        Ok(affected_open_carts) => {
             invalidate_cache(cache);
+            broadcast_affected_carts(catalog, cart_hub, &affected_open_carts).await;
             Response::new(204)
         }
         Err(error) => catalog_persist_error_response(&error),
@@ -764,10 +784,9 @@ pub fn patch_admin_product() {}
     params(("id" = String, Path, description = "Product id")),
     security(("admin_bearer" = [])),
     responses(
-        (status = 204, description = "Deleted product"),
+        (status = 204, description = "Deleted product (matching cart lines removed; order line snapshots preserved)"),
         (status = 401, description = "Missing or invalid bearer", body = ErrorBody),
-        (status = 404, description = "Unknown id", body = ErrorBody),
-        (status = 409, description = "Variant is in an active cart", body = ErrorBody)
+        (status = 404, description = "Unknown id", body = ErrorBody)
     )
 )]
 #[allow(clippy::missing_const_for_fn)]
@@ -847,10 +866,9 @@ pub fn patch_admin_variant() {}
     ),
     security(("admin_bearer" = [])),
     responses(
-        (status = 204, description = "Deleted variant"),
+        (status = 204, description = "Deleted variant (matching cart lines removed; order line snapshots preserved)"),
         (status = 401, description = "Missing or invalid bearer", body = ErrorBody),
-        (status = 404, description = "Unknown product or variant id", body = ErrorBody),
-        (status = 409, description = "Variant is in an active cart", body = ErrorBody)
+        (status = 404, description = "Unknown product or variant id", body = ErrorBody)
     )
 )]
 #[allow(clippy::missing_const_for_fn)]
@@ -1223,6 +1241,7 @@ mod admin_products_response_tests {
                 &product_id,
                 &added_var_dto.id,
                 Some(&cache),
+                None,
             )
             .await
             .status(),
@@ -1237,6 +1256,7 @@ mod admin_products_response_tests {
                 &catalog,
                 &product_id,
                 Some(&cache),
+                None,
             )
             .await
             .status(),
@@ -1248,6 +1268,117 @@ mod admin_products_response_tests {
                 .status(),
             404
         );
+        pool.close().await;
+    }
+
+    #[tokio::test]
+    async fn delete_product_and_variant_clear_open_carts_and_broadcast() {
+        use rustashop_domain::{CartLine, Currency};
+
+        let auth = AdminAuthConfig::from_token("secret");
+        let (catalog, pool) = seeded_catalog().await;
+        let cache = CatalogCache::with_ttl(None);
+        let hub = CartHub::new();
+
+        let created = create_admin_product_response(
+            &auth,
+            Some("secret"),
+            &catalog,
+            br#"{"name":"Removable","variants":[{"sku":"REM-1","price_minor":500,"currency":"EUR","stock_quantity":3},{"sku":"REM-2","price_minor":700,"currency":"EUR","stock_quantity":2}]}"#,
+            Some(&cache),
+        )
+        .await;
+        assert_eq!(created.status(), 201);
+        let dto: ProductDetailResponse = serde_json::from_slice(created.body()).unwrap();
+
+        let mut cart = catalog
+            .create_cart(&Currency::new("EUR").unwrap())
+            .await
+            .expect("cart");
+        let v1 = rustashop_domain::ProductVariant {
+            id: dto.variants[0].id.clone(),
+            product_id: dto.id.clone(),
+            sku: dto.variants[0].sku.clone(),
+            name: dto.variants[0].name.clone(),
+            price: rustashop_domain::Money::new(500, Currency::new("EUR").unwrap()),
+            stock_quantity: 3,
+        };
+        let v2 = rustashop_domain::ProductVariant {
+            id: dto.variants[1].id.clone(),
+            product_id: dto.id.clone(),
+            sku: dto.variants[1].sku.clone(),
+            name: dto.variants[1].name.clone(),
+            price: rustashop_domain::Money::new(700, Currency::new("EUR").unwrap()),
+            stock_quantity: 2,
+        };
+        cart.upsert_line(
+            CartLine::from_variant(
+                "44444444-4444-4444-4444-444444444451".to_owned(),
+                cart.id.clone(),
+                &v1,
+                dto.name.clone(),
+                1,
+            )
+            .unwrap(),
+        )
+        .unwrap();
+        cart.upsert_line(
+            CartLine::from_variant(
+                "44444444-4444-4444-4444-444444444452".to_owned(),
+                cart.id.clone(),
+                &v2,
+                dto.name.clone(),
+                1,
+            )
+            .unwrap(),
+        )
+        .unwrap();
+        catalog.save_cart(&cart).await.expect("save cart");
+
+        let mut rx = hub.subscribe(&cart.id);
+
+        // Delete variant 1 while in open cart -> 204 and WS update has only variant 2.
+        assert_eq!(
+            delete_admin_variant_response(
+                &auth,
+                Some("secret"),
+                &catalog,
+                &dto.id,
+                &v1.id,
+                Some(&cache),
+                Some(&hub),
+            )
+            .await
+            .status(),
+            204
+        );
+        let msg1 = rx.recv().await.expect("cart.updated after variant delete");
+        assert!(msg1.contains("REM-2"));
+        assert!(!msg1.contains("REM-1"));
+
+        // Delete product while variant 2 is in open cart -> 204 and WS update has empty lines.
+        assert_eq!(
+            delete_admin_product_response(
+                &auth,
+                Some("secret"),
+                &catalog,
+                &dto.id,
+                Some(&cache),
+                Some(&hub),
+            )
+            .await
+            .status(),
+            204
+        );
+        let msg2 = rx.recv().await.expect("cart.updated after product delete");
+        assert!(msg2.contains("\"lines\":[]"));
+        let refreshed = catalog
+            .find_cart_by_id(&cart.id)
+            .await
+            .expect("reload cart")
+            .expect("cart still exists");
+        assert_eq!(refreshed.lines.len(), 0);
+
         pool.close().await;
     }
 }

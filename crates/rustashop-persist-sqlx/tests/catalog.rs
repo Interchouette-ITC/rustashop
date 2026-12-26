@@ -301,7 +301,34 @@ async fn sqlx_catalog_crud_and_order_snapshot_safety() {
     assert_eq!(patched_var.price.amount_minor, 3200);
     assert_eq!(patched_var.price.currency.as_str(), "USD");
 
-    // Put first variant in an open cart -> delete must fail with Conflict.
+    // Open cart holds a variant that is deleted directly: cart never blocks admin.
+    let mut open_cart = repo
+        .create_cart(&Currency::new("EUR").unwrap())
+        .await
+        .expect("open cart");
+    let open_line = rustashop_domain::CartLine::from_variant(
+        "44444444-4444-4444-4444-444444444440".to_owned(),
+        open_cart.id.clone(),
+        &updated_vars[2],
+        updated.name.clone(),
+        1,
+    )
+    .expect("open line");
+    open_cart.upsert_line(open_line).expect("add open line");
+    repo.save_cart(&open_cart).await.expect("save open cart");
+    let affected = repo
+        .delete_variant(&created.id, &updated_vars[2].id)
+        .await
+        .expect("delete variant in open cart");
+    assert_eq!(affected, vec![open_cart.id.clone()]);
+    let reloaded_open = repo
+        .find_cart_by_id(&open_cart.id)
+        .await
+        .expect("reload open cart")
+        .expect("open cart exists");
+    assert_eq!(reloaded_open.lines.len(), 0);
+
+    // Checkout cart -> order snapshots product_name & SKU.
     let mut cart = repo
         .create_cart(&Currency::new("EUR").unwrap())
         .await
@@ -316,20 +343,6 @@ async fn sqlx_catalog_crud_and_order_snapshot_safety() {
     .expect("line");
     cart.upsert_line(line).expect("add line");
     repo.save_cart(&cart).await.expect("save cart");
-    assert!(matches!(
-        repo.delete_variant(&created.id, &updated_vars[0].id).await,
-        Err(PersistenceError::Conflict {
-            constraint: "cart_line_variant_in_use"
-        })
-    ));
-    assert!(matches!(
-        repo.delete_product(&created.id).await,
-        Err(PersistenceError::Conflict {
-            constraint: "cart_line_variant_in_use"
-        })
-    ));
-
-    // Checkout cart -> order snapshots product_name & SKU.
     let order = repo
         .checkout_cart(&cart.id, Some("idem-del"))
         .await
@@ -337,10 +350,37 @@ async fn sqlx_catalog_crud_and_order_snapshot_safety() {
     assert_eq!(order.lines.len(), 1);
     let order_line_id = order.lines[0].id.clone();
 
-    // Now delete product succeeds and order_line snapshot remains intact with variant_id = NULL.
-    repo.delete_product(&created.id)
+    // Put variant in another open cart, then delete product -> succeeds and removes open line.
+    let mut cart2 = repo
+        .create_cart(&Currency::new("EUR").unwrap())
+        .await
+        .expect("cart2");
+    cart2
+        .upsert_line(
+            rustashop_domain::CartLine::from_variant(
+                "44444444-4444-4444-4444-444444444442".to_owned(),
+                cart2.id.clone(),
+                &updated_vars[0],
+                updated.name.clone(),
+                2,
+            )
+            .expect("line2"),
+        )
+        .expect("add line2");
+    repo.save_cart(&cart2).await.expect("save cart2");
+
+    // Delete product succeeds, reports cart2 as affected, and keeps order_line snapshot intact.
+    let affected_prod = repo
+        .delete_product(&created.id)
         .await
         .expect("delete product");
+    assert_eq!(affected_prod, vec![cart2.id.clone()]);
+    let reloaded_cart2 = repo
+        .find_cart_by_id(&cart2.id)
+        .await
+        .expect("reload cart2")
+        .expect("cart2 exists");
+    assert_eq!(reloaded_cart2.lines.len(), 0);
     let (snap_name, snap_sku, snap_price, snap_vid): (String, String, i64, Option<String>) =
         sqlx::query_as(
             "SELECT product_name, variant_sku, unit_price_minor, variant_id::text

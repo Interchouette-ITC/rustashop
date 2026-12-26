@@ -628,6 +628,7 @@ async fn dispatch_admin_catalog_route(
                 input.bearer,
                 config.catalog.as_ref(),
                 config.catalog_cache.as_ref(),
+                config.cart_hub.as_ref(),
                 input.id,
             )
             .await
@@ -661,6 +662,7 @@ async fn dispatch_admin_catalog_route(
                 input.bearer,
                 config.catalog.as_ref(),
                 config.catalog_cache.as_ref(),
+                config.cart_hub.as_ref(),
                 input.id,
                 input.variant_id,
             )
@@ -750,6 +752,7 @@ async fn delete_admin_product_via_catalog(
     bearer: Option<&str>,
     catalog: Option<&CatalogRepository>,
     cache: Option<&CatalogCache>,
+    cart_hub: Option<&CartHub>,
     product_id: Option<&str>,
 ) -> Response {
     if let Err(error) = auth.authorize_bearer(bearer) {
@@ -761,7 +764,7 @@ async fn delete_admin_product_via_catalog(
     let Some(product_id) = product_id else {
         return api_error_json_response(&ApiError::NotFound);
     };
-    delete_admin_product_response(auth, bearer, catalog, product_id, cache).await
+    delete_admin_product_response(auth, bearer, catalog, product_id, cache, cart_hub).await
 }
 
 async fn create_admin_variant_via_catalog(
@@ -810,6 +813,7 @@ async fn delete_admin_variant_via_catalog(
     bearer: Option<&str>,
     catalog: Option<&CatalogRepository>,
     cache: Option<&CatalogCache>,
+    cart_hub: Option<&CartHub>,
     product_id: Option<&str>,
     variant_id: Option<&str>,
 ) -> Response {
@@ -822,7 +826,10 @@ async fn delete_admin_variant_via_catalog(
     let (Some(product_id), Some(variant_id)) = (product_id, variant_id) else {
         return api_error_json_response(&ApiError::NotFound);
     };
-    delete_admin_variant_response(auth, bearer, catalog, product_id, variant_id, cache).await
+    delete_admin_variant_response(
+        auth, bearer, catalog, product_id, variant_id, cache, cart_hub,
+    )
+    .await
 }
 
 async fn list_admin_orders_via_catalog(

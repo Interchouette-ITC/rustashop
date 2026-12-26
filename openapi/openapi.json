@@ -1253,7 +1253,7 @@
         ],
         "responses": {
           "204": {
-            "description": "Deleted product"
+            "description": "Deleted product (matching cart lines removed; order line snapshots preserved)"
           },
           "401": {
             "description": "Missing or invalid bearer",
@@ -1267,16 +1267,6 @@
           },
           "404": {
             "description": "Unknown id",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorBody"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Variant is in an active cart",
             "content": {
               "application/json": {
                 "schema": {
@@ -1588,7 +1578,7 @@
         ],
         "responses": {
           "204": {
-            "description": "Deleted variant"
+            "description": "Deleted variant (matching cart lines removed; order line snapshots preserved)"
           },
           "401": {
             "description": "Missing or invalid bearer",
@@ -1602,16 +1592,6 @@
           },
           "404": {
             "description": "Unknown product or variant id",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorBody"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Variant is in an active cart",
             "content": {
               "application/json": {
                 "schema": {
