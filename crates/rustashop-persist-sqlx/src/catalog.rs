@@ -772,3 +772,17 @@ mod tests {
         assert_category_repo::<SqlxCatalogRepository>();
     }
 }
+
+#[cfg(test)]
+mod catalog_error_unit_tests {
+    use super::*;
+
+    #[test]
+    fn map_catalog_db_error_falls_back_to_internal_for_non_db_errors() {
+        let err = sqlx::Error::Protocol("boom".into());
+        assert!(matches!(
+            map_catalog_db_error(&err),
+            PersistenceError::Internal { .. }
+        ));
+    }
+}

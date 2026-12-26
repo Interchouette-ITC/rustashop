@@ -1381,4 +1381,348 @@ mod admin_products_response_tests {
 
         pool.close().await;
     }
+
+    #[tokio::test]
+    async fn covers_auth_and_invalid_json_errors() {
+        let auth = AdminAuthConfig::from_token("secret");
+        let (catalog, pool) = seeded_catalog().await;
+        let query = ListAdminProductsQuery::default();
+        let cache = CatalogCache::with_ttl(None);
+        let generic = catalog_persist_error_response(&PersistenceError::Conflict {
+            constraint: "other_constraint",
+        });
+        assert_eq!(generic.status(), 409);
+        assert!(String::from_utf8_lossy(generic.body()).contains("conflict"));
+        assert_eq!(
+            list_admin_categories_response(&auth, None, &catalog, &query)
+                .await
+                .status(),
+            401
+        );
+        assert_eq!(
+            get_admin_product_response(&auth, None, &catalog, "x")
+                .await
+                .status(),
+            401
+        );
+        assert_eq!(
+            delete_admin_product_response(&auth, None, &catalog, "x", None, None)
+                .await
+                .status(),
+            401
+        );
+        assert_eq!(
+            create_admin_variant_response(&auth, None, &catalog, "x", b"{}", None)
+                .await
+                .status(),
+            401
+        );
+        assert_eq!(
+            patch_admin_variant_response(&auth, None, &catalog, "x", "y", b"{}", None)
+                .await
+                .status(),
+            401
+        );
+        assert_eq!(
+            delete_admin_variant_response(&auth, None, &catalog, "x", "y", None, None)
+                .await
+                .status(),
+            401
+        );
+        assert_eq!(
+            create_admin_product_response(&auth, Some("secret"), &catalog, b"{", Some(&cache))
+                .await
+                .status(),
+            422
+        );
+        assert_eq!(
+            patch_admin_product_response(&auth, Some("secret"), &catalog, "p", b"{", Some(&cache))
+                .await
+                .status(),
+            422
+        );
+        assert_eq!(
+            create_admin_variant_response(&auth, Some("secret"), &catalog, "p", b"{", Some(&cache))
+                .await
+                .status(),
+            422
+        );
+        assert_eq!(
+            patch_admin_variant_response(
+                &auth,
+                Some("secret"),
+                &catalog,
+                "p",
+                "v",
+                b"{",
+                Some(&cache)
+            )
+            .await
+            .status(),
+            422
+        );
+        pool.close().await;
+    }
+
+    #[tokio::test]
+    async fn covers_nul_param_errors() {
+        let auth = AdminAuthConfig::from_token("secret");
+        let (catalog, pool) = seeded_catalog().await;
+        assert_eq!(
+            get_admin_product_response(&auth, Some("secret"), &catalog, "a\0b")
+                .await
+                .status(),
+            422
+        );
+        assert_eq!(
+            delete_admin_product_response(&auth, Some("secret"), &catalog, "a\0b", None, None)
+                .await
+                .status(),
+            422
+        );
+        assert_eq!(
+            create_admin_variant_response(&auth, Some("secret"), &catalog, "a\0b", b"{}", None)
+                .await
+                .status(),
+            422
+        );
+        assert_eq!(
+            patch_admin_variant_response(&auth, Some("secret"), &catalog, "a\0b", "v", b"{}", None)
+                .await
+                .status(),
+            422
+        );
+        assert_eq!(
+            patch_admin_variant_response(&auth, Some("secret"), &catalog, "p", "a\0b", b"{}", None)
+                .await
+                .status(),
+            422
+        );
+        assert_eq!(
+            delete_admin_variant_response(&auth, Some("secret"), &catalog, "a\0b", "v", None, None)
+                .await
+                .status(),
+            422
+        );
+        assert_eq!(
+            delete_admin_variant_response(&auth, Some("secret"), &catalog, "p", "a\0b", None, None)
+                .await
+                .status(),
+            422
+        );
+        pool.close().await;
+    }
+
+    #[tokio::test]
+    async fn covers_payload_validation_errors() {
+        let auth = AdminAuthConfig::from_token("secret");
+        let (catalog, pool) = seeded_catalog().await;
+        let cache = CatalogCache::with_ttl(None);
+        let bad_create_var = br#"{"name":"Bad","variants":[{"sku":" ","price_minor":100,"currency":"EUR","stock_quantity":1}]}"#;
+        assert_eq!(
+            create_admin_product_response(
+                &auth,
+                Some("secret"),
+                &catalog,
+                bad_create_var,
+                Some(&cache)
+            )
+            .await
+            .status(),
+            422
+        );
+        for bad_patch in [
+            br#"{"slug":"   "}"#.as_slice(),
+            br#"{"variants":[{"sku":"X","price_minor":100,"currency":"EUR","stock_quantity":-1}]}"#
+                .as_slice(),
+            br#"{"variants":[{"price_minor":100,"currency":"EUR"}]}"#.as_slice(),
+            br#"{"variants":[{"sku":"X","currency":"EUR"}]}"#.as_slice(),
+            br#"{"variants":[{"sku":"X","price_minor":100}]}"#.as_slice(),
+        ] {
+            assert_eq!(
+                patch_admin_product_response(
+                    &auth,
+                    Some("secret"),
+                    &catalog,
+                    "11111111-1111-1111-1111-111111111111",
+                    bad_patch,
+                    Some(&cache)
+                )
+                .await
+                .status(),
+                422
+            );
+        }
+        assert_eq!(
+            create_admin_variant_response(
+                &auth,
+                Some("secret"),
+                &catalog,
+                "11111111-1111-1111-1111-111111111111",
+                br#"{"sku":" ","price_minor":100,"currency":"EUR","stock_quantity":0}"#,
+                Some(&cache)
+            )
+            .await
+            .status(),
+            422
+        );
+        for bad_var_patch in [
+            br#"{"sku":" "}"#.as_slice(),
+            br#"{"currency":"XX"}"#.as_slice(),
+            br#"{"price_minor":-5}"#.as_slice(),
+            br#"{"stock_quantity":-1}"#.as_slice(),
+        ] {
+            assert_eq!(
+                patch_admin_variant_response(
+                    &auth,
+                    Some("secret"),
+                    &catalog,
+                    "11111111-1111-1111-1111-111111111111",
+                    "22222222-2222-2222-2222-222222222222",
+                    bad_var_patch,
+                    Some(&cache)
+                )
+                .await
+                .status(),
+                422
+            );
+        }
+        pool.close().await;
+    }
+
+    #[tokio::test]
+    async fn covers_closed_pool_and_missing_cart_broadcast() {
+        let auth = AdminAuthConfig::from_token("secret");
+        let (catalog, pool) = seeded_catalog().await;
+        let query = ListAdminProductsQuery::default();
+        let cache = CatalogCache::with_ttl(None);
+        let created = create_admin_product_response(&auth, Some("secret"), &catalog, br#"{"name":"Notebook","variants":[{"sku":"NBK-1","name":"Red","price_minor":900,"currency":"EUR","stock_quantity":2}]}"#, Some(&cache)).await;
+        assert_eq!(created.status(), 201);
+        let prod: ProductDetailResponse = serde_json::from_slice(created.body()).unwrap();
+        let patched_var = patch_admin_variant_response(
+            &auth,
+            Some("secret"),
+            &catalog,
+            &prod.id,
+            &prod.variants[0].id,
+            br#"{"sku":"NBK-1B","name":null,"currency":"EUR","price_minor":950}"#,
+            Some(&cache),
+        )
+        .await;
+        assert_eq!(patched_var.status(), 200);
+        broadcast_affected_carts(
+            &catalog,
+            Some(&CartHub::new()),
+            &["99999999-9999-9999-9999-999999999999".to_owned()],
+        )
+        .await;
+        let seeded_id = prod.id.clone();
+        let variant_key = prod.variants[0].id.clone();
+        pool.close().await;
+        assert_eq!(
+            list_admin_categories_response(&auth, Some("secret"), &catalog, &query)
+                .await
+                .status(),
+            500
+        );
+        assert_eq!(
+            list_admin_products_response(&auth, Some("secret"), &catalog, &query)
+                .await
+                .status(),
+            500
+        );
+        assert_eq!(
+            get_admin_product_response(&auth, Some("secret"), &catalog, &seeded_id)
+                .await
+                .status(),
+            500
+        );
+        assert_eq!(
+            delete_admin_product_response(&auth, Some("secret"), &catalog, &seeded_id, None, None)
+                .await
+                .status(),
+            500
+        );
+        assert_eq!(
+            create_admin_variant_response(
+                &auth,
+                Some("secret"),
+                &catalog,
+                &seeded_id,
+                br#"{"sku":"NBK-X","price_minor":100,"currency":"EUR","stock_quantity":1}"#,
+                None
+            )
+            .await
+            .status(),
+            500
+        );
+        assert_eq!(
+            patch_admin_variant_response(
+                &auth,
+                Some("secret"),
+                &catalog,
+                &seeded_id,
+                &variant_key,
+                br#"{"stock_quantity":3}"#,
+                None
+            )
+            .await
+            .status(),
+            500
+        );
+        assert_eq!(
+            delete_admin_variant_response(
+                &auth,
+                Some("secret"),
+                &catalog,
+                &seeded_id,
+                &variant_key,
+                None,
+                None
+            )
+            .await
+            .status(),
+            500
+        );
+    }
+
+    #[tokio::test]
+    async fn get_admin_product_maps_list_variants_error() {
+        let auth = AdminAuthConfig::from_token("secret");
+        let (catalog, pool) = seeded_catalog().await;
+        let list = list_admin_products_response(
+            &auth,
+            Some("secret"),
+            &catalog,
+            &ListAdminProductsQuery::default(),
+        )
+        .await;
+        let page: ProductListResponse = serde_json::from_slice(list.body()).unwrap();
+        let pid = page.items[0].id.clone();
+        sqlx::query("DROP TABLE product_variant CASCADE")
+            .execute(&pool)
+            .await
+            .expect("drop product_variant");
+        assert_eq!(
+            get_admin_product_response(&auth, Some("secret"), &catalog, &pid)
+                .await
+                .status(),
+            500
+        );
+        sqlx::query("DROP SCHEMA public CASCADE")
+            .execute(&pool)
+            .await
+            .expect("drop");
+        sqlx::query("CREATE SCHEMA public")
+            .execute(&pool)
+            .await
+            .expect("create");
+        rustashop_persist_sqlx::migrate(&pool)
+            .await
+            .expect("migrate");
+        rustashop_persist_sqlx::seed_catalog(&pool)
+            .await
+            .expect("seed");
+        pool.close().await;
+    }
 }

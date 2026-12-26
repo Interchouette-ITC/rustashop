@@ -2486,4 +2486,248 @@ mod tests {
             "unexpected discard status {discard_status}"
         );
     }
+
+    #[cfg(feature = "persist-sqlx")]
+    #[tokio::test]
+    async fn dispatch_admin_catalog_guards_auth_missing_catalog_and_params() {
+        let auth = AdminAuthConfig::from_token("tok");
+        let empty_cfg = CommerceFrontConfig {
+            admin_auth: auth.clone(),
+            ..CommerceFrontConfig::test_default()
+        };
+        let input_unauth = DispatchInput {
+            query: None,
+            id: Some("p1"),
+            line_id: None,
+            variant_id: Some("v1"),
+            body: b"{}",
+            idempotency: None,
+            bearer: None,
+            client_key: "anon",
+        };
+        let input_ok = DispatchInput {
+            bearer: Some("tok"),
+            query: Some("limit=10"),
+            ..input_unauth
+        };
+        for route in [
+            LIST_ADMIN_CATEGORIES_ROUTE,
+            LIST_ADMIN_PRODUCTS_ROUTE,
+            GET_ADMIN_PRODUCT_ROUTE,
+            CREATE_ADMIN_PRODUCT_ROUTE,
+            PUT_ADMIN_PRODUCT_ROUTE,
+            PATCH_ADMIN_PRODUCT_ROUTE,
+            DELETE_ADMIN_PRODUCT_ROUTE,
+            CREATE_ADMIN_VARIANT_ROUTE,
+            PUT_ADMIN_VARIANT_ROUTE,
+            PATCH_ADMIN_VARIANT_ROUTE,
+            DELETE_ADMIN_VARIANT_ROUTE,
+        ] {
+            assert_eq!(
+                dispatch_admin_catalog_route(route, &empty_cfg, &input_unauth)
+                    .await
+                    .status(),
+                401
+            );
+            assert_eq!(
+                dispatch_admin_catalog_route(route, &empty_cfg, &input_ok)
+                    .await
+                    .status(),
+                500
+            );
+        }
+        assert_eq!(
+            dispatch_admin_catalog_route("unknown_admin_route", &empty_cfg, &input_ok)
+                .await
+                .status(),
+            404
+        );
+    }
+
+    #[cfg(feature = "persist-sqlx")]
+    async fn assert_admin_catalog_crud_flow(
+        cfg: &CommerceFrontConfig,
+        input_ok: &DispatchInput<'_>,
+    ) {
+        let created = dispatch_admin_catalog_route(CREATE_ADMIN_PRODUCT_ROUTE, cfg, &DispatchInput { body: br#"{"name":"Lamp","variants":[{"sku":"LMP-1","price_minor":4500,"currency":"EUR","stock_quantity":2}]}"#, ..*input_ok }).await;
+        assert_eq!(created.status(), 201);
+        let detail: crate::ProductDetailResponse = serde_json::from_slice(created.body()).unwrap();
+        assert_eq!(
+            dispatch_admin_catalog_route(
+                GET_ADMIN_PRODUCT_ROUTE,
+                cfg,
+                &DispatchInput {
+                    id: Some(&detail.id),
+                    ..*input_ok
+                }
+            )
+            .await
+            .status(),
+            200
+        );
+        assert_eq!(
+            dispatch_admin_catalog_route(
+                PATCH_ADMIN_PRODUCT_ROUTE,
+                cfg,
+                &DispatchInput {
+                    id: Some(&detail.id),
+                    body: br#"{"name":"Desk Lamp"}"#,
+                    ..*input_ok
+                }
+            )
+            .await
+            .status(),
+            200
+        );
+        let var_created = dispatch_admin_catalog_route(
+            CREATE_ADMIN_VARIANT_ROUTE,
+            cfg,
+            &DispatchInput {
+                id: Some(&detail.id),
+                body: br#"{"sku":"LMP-2","price_minor":5000,"currency":"EUR","stock_quantity":1}"#,
+                ..*input_ok
+            },
+        )
+        .await;
+        assert_eq!(var_created.status(), 201);
+        let var_dto: crate::ProductVariantResponse =
+            serde_json::from_slice(var_created.body()).unwrap();
+        assert_eq!(
+            dispatch_admin_catalog_route(
+                PUT_ADMIN_VARIANT_ROUTE,
+                cfg,
+                &DispatchInput {
+                    id: Some(&detail.id),
+                    variant_id: Some(&var_dto.id),
+                    body: br#"{"stock_quantity":9}"#,
+                    ..*input_ok
+                }
+            )
+            .await
+            .status(),
+            200
+        );
+        assert_eq!(
+            dispatch_admin_catalog_route(
+                DELETE_ADMIN_VARIANT_ROUTE,
+                cfg,
+                &DispatchInput {
+                    id: Some(&detail.id),
+                    variant_id: Some(&var_dto.id),
+                    ..*input_ok
+                }
+            )
+            .await
+            .status(),
+            204
+        );
+        assert_eq!(
+            dispatch_admin_catalog_route(
+                DELETE_ADMIN_PRODUCT_ROUTE,
+                cfg,
+                &DispatchInput {
+                    id: Some(&detail.id),
+                    ..*input_ok
+                }
+            )
+            .await
+            .status(),
+            204
+        );
+    }
+
+    #[cfg(feature = "persist-sqlx")]
+    #[tokio::test]
+    async fn dispatch_admin_catalog_crud_happy_path_and_missing_ids() {
+        use rustashop_persist_sqlx::{SqlxCatalogRepository, migrate, seed_catalog};
+        use sqlx::postgres::PgPoolOptions;
+
+        let Ok(url) = std::env::var("DATABASE_URL") else {
+            return;
+        };
+        let pool = PgPoolOptions::new()
+            .max_connections(2)
+            .connect(&url)
+            .await
+            .expect("connect");
+        sqlx::query("SELECT pg_advisory_lock(991_201)")
+            .execute(&pool)
+            .await
+            .expect("lock");
+        sqlx::query("DROP SCHEMA public CASCADE")
+            .execute(&pool)
+            .await
+            .expect("drop");
+        sqlx::query("CREATE SCHEMA public")
+            .execute(&pool)
+            .await
+            .expect("create");
+        migrate(&pool).await.expect("migrate");
+        seed_catalog(&pool).await.expect("seed");
+        let cfg = CommerceFrontConfig {
+            admin_auth: AdminAuthConfig::from_token("tok"),
+            catalog: Some(SqlxCatalogRepository::new(pool.clone())),
+            catalog_cache: Some(CatalogCache::with_ttl(None)),
+            cart_hub: Some(CartHub::new()),
+            ..CommerceFrontConfig::test_default()
+        };
+        let input_ok = DispatchInput {
+            query: Some("limit=10"),
+            id: Some("p1"),
+            line_id: None,
+            variant_id: Some("v1"),
+            body: b"{}",
+            idempotency: None,
+            bearer: Some("tok"),
+            client_key: "anon",
+        };
+        let input_no_id = DispatchInput {
+            id: None,
+            variant_id: None,
+            ..input_ok
+        };
+        let input_missing_variant = DispatchInput {
+            variant_id: None,
+            ..input_ok
+        };
+        for route in [
+            GET_ADMIN_PRODUCT_ROUTE,
+            PATCH_ADMIN_PRODUCT_ROUTE,
+            DELETE_ADMIN_PRODUCT_ROUTE,
+            CREATE_ADMIN_VARIANT_ROUTE,
+        ] {
+            assert_eq!(
+                dispatch_admin_catalog_route(route, &cfg, &input_no_id)
+                    .await
+                    .status(),
+                404
+            );
+        }
+        for route in [PATCH_ADMIN_VARIANT_ROUTE, DELETE_ADMIN_VARIANT_ROUTE] {
+            assert_eq!(
+                dispatch_admin_catalog_route(route, &cfg, &input_missing_variant)
+                    .await
+                    .status(),
+                404
+            );
+        }
+        assert_eq!(
+            dispatch_admin_catalog_route(LIST_ADMIN_CATEGORIES_ROUTE, &cfg, &input_ok)
+                .await
+                .status(),
+            200
+        );
+        assert_eq!(
+            dispatch_admin_catalog_route(LIST_ADMIN_PRODUCTS_ROUTE, &cfg, &input_ok)
+                .await
+                .status(),
+            200
+        );
+        assert_admin_catalog_crud_flow(&cfg, &input_ok).await;
+        sqlx::query("SELECT pg_advisory_unlock(991_201)")
+            .execute(&pool)
+            .await
+            .expect("unlock");
+        pool.close().await;
+    }
 }

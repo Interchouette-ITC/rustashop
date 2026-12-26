@@ -684,3 +684,32 @@ mod tests {
         assert_category_repo::<SeaOrmCatalogRepository>();
     }
 }
+
+#[cfg(test)]
+mod catalog_error_unit_tests {
+    use super::*;
+
+    #[test]
+    fn map_catalog_db_error_covers_all_branches() {
+        assert!(matches!(
+            map_catalog_db_error(&DbErr::Custom("duplicate key custom_idx".into())),
+            PersistenceError::Conflict {
+                constraint: "catalog_unique"
+            }
+        ));
+        assert!(matches!(
+            map_catalog_db_error(&DbErr::Custom("violates foreign key constraint".into())),
+            PersistenceError::Conflict {
+                constraint: "catalog_foreign_key"
+            }
+        ));
+        assert!(matches!(
+            map_catalog_db_error(&DbErr::Custom("violates check constraint".into())),
+            PersistenceError::InvalidInput { .. }
+        ));
+        assert!(matches!(
+            map_catalog_db_error(&DbErr::Custom("other error".into())),
+            PersistenceError::Internal { .. }
+        ));
+    }
+}

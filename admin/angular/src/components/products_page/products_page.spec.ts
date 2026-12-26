@@ -16,6 +16,7 @@ describe('price helpers', () => {
     expect(parsePriceToMinor('-1')).toBeNull();
     expect(parsePriceToMinor('12.345')).toBeNull();
     expect(parsePriceToMinor('abc')).toBeNull();
+    expect(parsePriceToMinor('99999999999999999999.00')).toBeNull();
   });
 
   it('formats minor units back to decimal strings', () => {
@@ -70,6 +71,70 @@ describe('AdminProductsApi CRUD', () => {
     expect(delReq.request.headers.get('Authorization')).toBe('Bearer tok');
     delReq.flush(null, { status: 204, statusText: 'No Content' });
     await delPromise;
+
+    const listPromise = api.list('tok', 25);
+    const listReq = http.expectOne((r) => r.url.endsWith('/v1/admin/products') && r.method === 'GET');
+    expect(listReq.request.params.get('limit')).toBe('25');
+    listReq.flush({ items: [] });
+    expect((await listPromise).items).toEqual([]);
+
+    const getPromise = api.get('tok', 'p1');
+    const getReq = http.expectOne((r) => r.url.endsWith('/v1/admin/products/p1') && r.method === 'GET');
+    expect(getReq.request.headers.get('Authorization')).toBe('Bearer tok');
+    getReq.flush({
+      id: 'p1',
+      category_id: null,
+      slug: 'mug',
+      name: 'Mug',
+      description: null,
+      enabled: true,
+      variants: [],
+    });
+    expect((await getPromise).slug).toBe('mug');
+
+    const patchPromise = api.patch('tok', 'p1', { name: 'Mug XL' });
+    const patchReq = http.expectOne((r) => r.url.endsWith('/v1/admin/products/p1') && r.method === 'PATCH');
+    expect(patchReq.request.body).toEqual({ name: 'Mug XL' });
+    patchReq.flush({
+      id: 'p1',
+      category_id: null,
+      slug: 'mug',
+      name: 'Mug XL',
+      description: null,
+      enabled: true,
+      variants: [],
+    });
+    expect((await patchPromise).name).toBe('Mug XL');
+
+    const createVarPromise = api.createVariant('tok', 'p1', {
+      sku: 'MUG-XL',
+      name: 'XL',
+      price_minor: 1500,
+      currency: 'EUR',
+      stock_quantity: 2,
+    });
+    const createVarReq = http.expectOne(
+      (r) => r.url.endsWith('/v1/admin/products/p1/variants') && r.method === 'POST',
+    );
+    expect(createVarReq.request.headers.get('Authorization')).toBe('Bearer tok');
+    createVarReq.flush({
+      id: 'v2',
+      product_id: 'p1',
+      sku: 'MUG-XL',
+      name: 'XL',
+      price_minor: 1500,
+      currency: 'EUR',
+      stock_quantity: 2,
+    });
+    expect((await createVarPromise).id).toBe('v2');
+
+    const delVarPromise = api.deleteVariant('tok', 'p1', 'v2');
+    const delVarReq = http.expectOne(
+      (r) => r.url.endsWith('/v1/admin/products/p1/variants/v2') && r.method === 'DELETE',
+    );
+    expect(delVarReq.request.headers.get('Authorization')).toBe('Bearer tok');
+    delVarReq.flush(null, { status: 204, statusText: 'No Content' });
+    await delVarPromise;
   });
 
   it('surfaces backend error messages on 409 and 422', () => {

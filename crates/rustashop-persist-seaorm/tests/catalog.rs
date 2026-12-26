@@ -404,3 +404,464 @@ async fn seaorm_catalog_crud_and_order_snapshot_safety() {
 
     unlock(&db).await;
 }
+
+#[tokio::test]
+async fn admin_catalog_validation_and_not_found() {
+    use rustashop_domain::{NewProduct, NewProductVariant, UpdateProduct, UpdateProductVariant};
+
+    let Some((db, repo)) = exclusive_catalog().await else {
+        return;
+    };
+    assert!(matches!(
+        repo.create_product(&NewProduct {
+            category_id: None,
+            slug: "empty".into(),
+            name: "Empty".into(),
+            description: None,
+            enabled: true,
+            variants: Vec::new()
+        })
+        .await,
+        Err(PersistenceError::InvalidInput { .. })
+    ));
+    let missing = "99999999-9999-9999-9999-999999999999";
+    assert!(matches!(
+        repo.create_product(&NewProduct {
+            category_id: Some(missing.into()),
+            slug: "bad-cat".into(),
+            name: "Bad Cat".into(),
+            description: None,
+            enabled: true,
+            variants: vec![NewProductVariant::try_new("BC-1", None, 100, "EUR", 1).unwrap()]
+        })
+        .await,
+        Err(PersistenceError::InvalidInput { .. })
+    ));
+    let (created, _vars) = repo
+        .create_product(&NewProduct {
+            category_id: None,
+            slug: "edge-prod".into(),
+            name: "Edge Prod".into(),
+            description: None,
+            enabled: true,
+            variants: vec![NewProductVariant::try_new("EDG-1", None, 100, "EUR", 1).unwrap()],
+        })
+        .await
+        .expect("create");
+    let new_v = NewProductVariant::try_new("MISS-1", None, 100, "EUR", 1).unwrap();
+    assert!(matches!(
+        repo.update_product(missing, &UpdateProduct::default())
+            .await,
+        Err(PersistenceError::NotFound {
+            entity: "product",
+            ..
+        })
+    ));
+    assert!(matches!(
+        repo.delete_product(missing).await,
+        Err(PersistenceError::NotFound {
+            entity: "product",
+            ..
+        })
+    ));
+    assert!(matches!(
+        repo.create_variant(missing, &new_v).await,
+        Err(PersistenceError::NotFound {
+            entity: "product",
+            ..
+        })
+    ));
+    assert!(matches!(
+        repo.update_variant(&created.id, missing, &UpdateProductVariant::default())
+            .await,
+        Err(PersistenceError::NotFound {
+            entity: "product_variant",
+            ..
+        })
+    ));
+    assert!(matches!(
+        repo.delete_variant(&created.id, missing).await,
+        Err(PersistenceError::NotFound {
+            entity: "product_variant",
+            ..
+        })
+    ));
+    unlock(&db).await;
+}
+
+async fn assert_seaorm_variant_errors(repo: &SeaOrmCatalogRepository, pid: &str, vid: &str) {
+    use rustashop_domain::{Currency, Money, NewProductVariant, UpdateProductVariant};
+
+    let bad_var = NewProductVariant {
+        sku: " ".into(),
+        name: None,
+        price: Money::new(100, Currency::new("EUR").unwrap()),
+        stock_quantity: 1,
+    };
+    assert!(matches!(
+        repo.create_variant(pid, &bad_var).await,
+        Err(PersistenceError::InvalidInput { .. })
+    ));
+    let bad_price = NewProductVariant {
+        sku: "FIN-BAD".into(),
+        name: None,
+        price: Money::new(-1, Currency::new("EUR").unwrap()),
+        stock_quantity: 1,
+    };
+    assert!(matches!(
+        repo.create_variant(pid, &bad_price).await,
+        Err(PersistenceError::InvalidInput { .. })
+    ));
+    assert!(matches!(
+        repo.update_variant(
+            pid,
+            vid,
+            &UpdateProductVariant {
+                sku: Some(" ".into()),
+                ..UpdateProductVariant::default()
+            }
+        )
+        .await,
+        Err(PersistenceError::InvalidInput { .. })
+    ));
+    assert!(matches!(
+        repo.update_variant(
+            pid,
+            vid,
+            &UpdateProductVariant {
+                name: Some(Some(" Variant Name ".into())),
+                price_minor: Some(-1),
+                ..UpdateProductVariant::default()
+            }
+        )
+        .await,
+        Err(PersistenceError::InvalidInput { .. })
+    ));
+    assert!(matches!(
+        repo.update_variant(
+            pid,
+            vid,
+            &UpdateProductVariant {
+                stock_quantity: Some(-1),
+                ..UpdateProductVariant::default()
+            }
+        )
+        .await,
+        Err(PersistenceError::InvalidInput { .. })
+    ));
+    assert!(matches!(
+        repo.update_variant(
+            pid,
+            vid,
+            &UpdateProductVariant {
+                sku: Some("HOODIE-M".into()),
+                ..UpdateProductVariant::default()
+            }
+        )
+        .await,
+        Err(PersistenceError::Conflict {
+            constraint: "product_variant_sku"
+        })
+    ));
+}
+
+#[tokio::test]
+async fn admin_catalog_updates_and_conflicts() {
+    use rustashop_domain::{NewProduct, NewProductVariant, UpdateProduct};
+
+    let Some((db, repo)) = exclusive_catalog().await else {
+        return;
+    };
+    let (created, vars) = repo
+        .create_product(&NewProduct {
+            category_id: None,
+            slug: "edge-prod".into(),
+            name: "Edge Prod".into(),
+            description: None,
+            enabled: true,
+            variants: vec![NewProductVariant::try_new("EDG-1", None, 100, "EUR", 1).unwrap()],
+        })
+        .await
+        .expect("create");
+    let (updated, _) = repo
+        .update_product(
+            &created.id,
+            &UpdateProduct {
+                category_id: Some(Some(APPAREL.into())),
+                slug: Some("edge-prod-2".into()),
+                description: Some(Some("Desc".into())),
+                ..UpdateProduct::default()
+            },
+        )
+        .await
+        .expect("update");
+    assert_eq!(updated.category_id.as_deref(), Some(APPAREL));
+    assert_eq!(updated.description.as_deref(), Some("Desc"));
+    let (cleared, _) = repo
+        .update_product(
+            &created.id,
+            &UpdateProduct {
+                category_id: Some(Some("   ".into())),
+                description: Some(None),
+                ..UpdateProduct::default()
+            },
+        )
+        .await
+        .expect("clear");
+    assert_eq!(cleared.category_id, None);
+    assert_eq!(cleared.description, None);
+    assert!(matches!(
+        repo.update_product(
+            &created.id,
+            &UpdateProduct {
+                slug: Some("   ".into()),
+                ..UpdateProduct::default()
+            }
+        )
+        .await,
+        Err(PersistenceError::InvalidInput { .. })
+    ));
+    assert!(matches!(
+        repo.update_product(
+            &created.id,
+            &UpdateProduct {
+                slug: Some("hoodie".into()),
+                ..UpdateProduct::default()
+            }
+        )
+        .await,
+        Err(PersistenceError::Conflict {
+            constraint: "product_slug"
+        })
+    ));
+    assert_seaorm_variant_errors(&repo, &created.id, &vars[0].id).await;
+    repo.delete_variant(&created.id, &vars[0].id)
+        .await
+        .expect("delete lone variant");
+    assert_eq!(
+        repo.delete_product(&created.id)
+            .await
+            .expect("delete variantless product")
+            .len(),
+        0
+    );
+    unlock(&db).await;
+}
+
+async fn reset_seaorm_schema(db: &DatabaseConnection) {
+    db.execute_unprepared("DROP SCHEMA public CASCADE; CREATE SCHEMA public")
+        .await
+        .expect("reset");
+    migrate(db).await.expect("migrate");
+}
+
+#[tokio::test]
+async fn admin_catalog_constraint_error_mapping() {
+    use rustashop_domain::{NewProduct, NewProductVariant, UpdateProduct};
+
+    let Some((db, repo)) = exclusive_catalog().await else {
+        return;
+    };
+    let (created, _vars) = repo
+        .create_product(&NewProduct {
+            category_id: None,
+            slug: "fault-prod".into(),
+            name: "Fault Prod".into(),
+            description: None,
+            enabled: true,
+            variants: vec![NewProductVariant::try_new("FLT-1", None, 100, "EUR", 1).unwrap()],
+        })
+        .await
+        .expect("create");
+    db.execute_unprepared(
+        "ALTER TABLE product ADD CONSTRAINT chk_no_bad_name CHECK (name <> 'FORBIDDEN')",
+    )
+    .await
+    .expect("check");
+    assert!(matches!(
+        repo.update_product(
+            &created.id,
+            &UpdateProduct {
+                name: Some("FORBIDDEN".into()),
+                ..UpdateProduct::default()
+            }
+        )
+        .await,
+        Err(PersistenceError::InvalidInput { .. })
+    ));
+    db.execute_unprepared("CREATE UNIQUE INDEX idx_prod_name_unique ON product (name)")
+        .await
+        .expect("unique");
+    let dup = NewProduct {
+        category_id: None,
+        slug: "fault-prod-2".into(),
+        name: "Fault Prod".into(),
+        description: None,
+        enabled: true,
+        variants: vec![NewProductVariant::try_new("FLT-2", None, 100, "EUR", 1).unwrap()],
+    };
+    assert!(matches!(
+        repo.create_product(&dup).await,
+        Err(PersistenceError::Conflict {
+            constraint: "catalog_unique"
+        })
+    ));
+    db.execute_unprepared("ALTER TABLE product DROP CONSTRAINT IF EXISTS chk_no_bad_name; DROP INDEX IF EXISTS idx_prod_name_unique;").await.expect("drop");
+    db.execute_unprepared("CREATE FUNCTION force_bad_fk() RETURNS trigger AS $$ BEGIN NEW.category_id := '88888888-8888-8888-8888-888888888888'::uuid; RETURN NEW; END; $$ LANGUAGE plpgsql; CREATE TRIGGER trg_force_bad_fk BEFORE UPDATE OF name ON product FOR EACH ROW WHEN (NEW.name = 'FORCE_FK') EXECUTE FUNCTION force_bad_fk();").await.expect("trg");
+    assert!(matches!(
+        repo.update_product(
+            &created.id,
+            &UpdateProduct {
+                name: Some("FORCE_FK".into()),
+                ..UpdateProduct::default()
+            }
+        )
+        .await,
+        Err(PersistenceError::Conflict {
+            constraint: "catalog_foreign_key"
+        })
+    ));
+    reset_seaorm_schema(&db).await;
+    unlock(&db).await;
+}
+
+async fn assert_seaorm_dropped_table_faults(
+    db: &DatabaseConnection,
+    repo: &SeaOrmCatalogRepository,
+    pid: &str,
+    vid: &str,
+) {
+    use rustashop_domain::{NewProductVariant, UpdateProduct, UpdateProductVariant};
+
+    db.execute_unprepared("DROP TABLE cart_line CASCADE")
+        .await
+        .expect("drop cart_line");
+    assert!(matches!(
+        repo.delete_product(pid).await,
+        Err(PersistenceError::Internal { .. })
+    ));
+    assert!(matches!(
+        repo.delete_variant(pid, vid).await,
+        Err(PersistenceError::Internal { .. })
+    ));
+    db.execute_unprepared("DROP TABLE product_variant CASCADE")
+        .await
+        .expect("drop pv");
+    assert!(matches!(
+        repo.delete_product(pid).await,
+        Err(PersistenceError::Internal { .. })
+    ));
+    assert!(matches!(
+        repo.update_variant(pid, vid, &UpdateProductVariant::default())
+            .await,
+        Err(PersistenceError::Internal { .. })
+    ));
+    assert!(matches!(
+        repo.delete_variant(pid, vid).await,
+        Err(PersistenceError::Internal { .. })
+    ));
+    db.execute_unprepared("DROP TABLE category CASCADE")
+        .await
+        .expect("drop cat");
+    assert!(matches!(
+        repo.list_all_categories(PageRequest {
+            limit: 10,
+            offset: 0
+        })
+        .await,
+        Err(PersistenceError::Internal { .. })
+    ));
+    assert!(matches!(
+        repo.update_product(
+            pid,
+            &UpdateProduct {
+                category_id: Some(Some(APPAREL.into())),
+                ..UpdateProduct::default()
+            }
+        )
+        .await,
+        Err(PersistenceError::Internal { .. })
+    ));
+    db.execute_unprepared("DROP TABLE product CASCADE")
+        .await
+        .expect("drop prod");
+    assert!(matches!(
+        repo.update_product(pid, &UpdateProduct::default()).await,
+        Err(PersistenceError::Internal { .. })
+    ));
+    assert!(matches!(
+        repo.delete_product(pid).await,
+        Err(PersistenceError::Internal { .. })
+    ));
+    assert!(matches!(
+        repo.create_variant(
+            pid,
+            &NewProductVariant::try_new("X", None, 100, "EUR", 1).unwrap()
+        )
+        .await,
+        Err(PersistenceError::Internal { .. })
+    ));
+}
+
+#[tokio::test]
+async fn admin_catalog_dropped_and_trigger_faults() {
+    use rustashop_domain::{Currency, NewProduct, NewProductVariant};
+
+    let Some((db, repo)) = exclusive_catalog().await else {
+        return;
+    };
+    let (created, vars) = repo
+        .create_product(&NewProduct {
+            category_id: None,
+            slug: "fault-prod".into(),
+            name: "Fault Prod".into(),
+            description: None,
+            enabled: true,
+            variants: vec![NewProductVariant::try_new("FLT-1", None, 100, "EUR", 1).unwrap()],
+        })
+        .await
+        .expect("create");
+    let mut cart = repo
+        .create_cart(&Currency::new("EUR").unwrap())
+        .await
+        .expect("cart");
+    cart.upsert_line(
+        rustashop_domain::CartLine::from_variant(
+            "44444444-4444-4444-4444-444444444449".to_owned(),
+            cart.id.clone(),
+            &vars[0],
+            created.name.clone(),
+            1,
+        )
+        .unwrap(),
+    )
+    .unwrap();
+    repo.save_cart(&cart).await.expect("save cart");
+    db.execute_unprepared("ALTER TABLE cart RENAME TO cart_hidden")
+        .await
+        .expect("rename");
+    assert!(matches!(
+        repo.delete_variant(&created.id, &vars[0].id).await,
+        Err(PersistenceError::Internal { .. })
+    ));
+    db.execute_unprepared("ALTER TABLE cart_hidden RENAME TO cart")
+        .await
+        .expect("restore");
+    db.execute_unprepared("CREATE FUNCTION raise_custom_err() RETURNS trigger AS $$ BEGIN RAISE EXCEPTION 'custom trigger boom'; END; $$ LANGUAGE plpgsql; CREATE TRIGGER trg_block_cl_del BEFORE DELETE ON cart_line FOR EACH ROW EXECUTE FUNCTION raise_custom_err();").await.expect("trg cl");
+    assert!(matches!(
+        repo.delete_variant(&created.id, &vars[0].id).await,
+        Err(PersistenceError::Internal { .. })
+    ));
+    db.execute_unprepared("DROP TRIGGER trg_block_cl_del ON cart_line; CREATE TRIGGER trg_block_p_del BEFORE DELETE ON product FOR EACH ROW EXECUTE FUNCTION raise_custom_err(); CREATE TRIGGER trg_block_pv_del BEFORE DELETE ON product_variant FOR EACH ROW EXECUTE FUNCTION raise_custom_err();").await.expect("trg p/pv");
+    assert!(matches!(
+        repo.delete_product(&created.id).await,
+        Err(PersistenceError::Internal { .. })
+    ));
+    assert!(matches!(
+        repo.delete_variant(&created.id, &vars[0].id).await,
+        Err(PersistenceError::Internal { .. })
+    ));
+    assert_seaorm_dropped_table_faults(&db, &repo, &created.id, &vars[0].id).await;
+    reset_seaorm_schema(&db).await;
+    unlock(&db).await;
+}
