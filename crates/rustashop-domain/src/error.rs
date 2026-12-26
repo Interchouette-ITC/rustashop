@@ -1,6 +1,6 @@
 //! Domain error types.
 
-/// Failure in money or cart domain rules.
+/// Failure in money, catalog, or cart domain rules.
 #[derive(Debug, thiserror::Error, Clone, PartialEq, Eq)]
 pub enum DomainError {
     /// Currency code is not a three-letter ISO alphabetic code.
@@ -46,4 +46,19 @@ pub enum DomainError {
     /// Product slug input produced an empty URL slug after normalization.
     #[error("invalid product slug `{0}` (empty after normalization)")]
     InvalidProductSlug(String),
+    /// Product name is empty or whitespace-only.
+    #[error("product name must not be empty")]
+    InvalidProductName,
+    /// Variant SKU is empty or whitespace-only.
+    #[error("variant SKU must not be empty")]
+    InvalidSku,
+    /// Variant price must be zero or positive minor units.
+    #[error("invalid price `{0}` (must be >= 0 minor units)")]
+    NegativePrice(i64),
+    /// Variant stock quantity must be zero or positive.
+    #[error("invalid stock quantity `{0}` (must be >= 0)")]
+    NegativeStock(i32),
+    /// Creating a product requires at least one purchasable variant.
+    #[error("product must have at least one variant")]
+    MissingVariants,
 }

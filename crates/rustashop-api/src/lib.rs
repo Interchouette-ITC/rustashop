@@ -47,7 +47,11 @@ pub use admin_orders::{
 pub use admin_prefix::{
     ADMIN_API_PREFIX_ENV, AdminApiPrefix, DEFAULT_ADMIN_API_PREFIX, configure_admin_routes,
 };
-pub use admin_products::{list_admin_products, patch_admin_product};
+pub use admin_products::{
+    create_admin_product, create_admin_variant, delete_admin_product, delete_admin_variant,
+    get_admin_product, list_admin_categories, list_admin_products, patch_admin_product,
+    patch_admin_variant, put_admin_product, put_admin_variant,
+};
 pub use ai_tools::{AiToolResponse, list_ai_tools, list_shop_ai_tools};
 pub use carts::{
     CartLineResponse, CartResponse, MoneyResponse, add_cart_line, create_cart, delete_cart_line,

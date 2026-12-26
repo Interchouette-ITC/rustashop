@@ -15,7 +15,10 @@ use crate::admin_orders::{
 };
 use crate::admin_prefix::DEFAULT_ADMIN_API_PREFIX;
 use crate::admin_products::{
-    ListAdminProductsQuery, list_admin_products_response, patch_admin_product_response,
+    ListAdminProductsQuery, create_admin_product_response, create_admin_variant_response,
+    delete_admin_product_response, delete_admin_variant_response, get_admin_product_response,
+    list_admin_categories_response, list_admin_products_response, patch_admin_product_response,
+    patch_admin_variant_response,
 };
 use crate::ai_tools::{list_ai_tools_response, list_shop_ai_tools_response};
 use crate::async_firewall::AsyncFirewallMiddleware;
@@ -55,8 +58,17 @@ const UPDATE_CART_LINE_ROUTE: &str = "update_cart_line";
 const DELETE_CART_LINE_ROUTE: &str = "delete_cart_line";
 const PLACE_ORDER_ROUTE: &str = "place_order";
 const OPENAPI_ROUTE: &str = "openapi_json";
+const LIST_ADMIN_CATEGORIES_ROUTE: &str = "list_admin_categories";
 const LIST_ADMIN_PRODUCTS_ROUTE: &str = "list_admin_products";
+const GET_ADMIN_PRODUCT_ROUTE: &str = "get_admin_product";
+const CREATE_ADMIN_PRODUCT_ROUTE: &str = "create_admin_product";
+const PUT_ADMIN_PRODUCT_ROUTE: &str = "put_admin_product";
 const PATCH_ADMIN_PRODUCT_ROUTE: &str = "patch_admin_product";
+const DELETE_ADMIN_PRODUCT_ROUTE: &str = "delete_admin_product";
+const CREATE_ADMIN_VARIANT_ROUTE: &str = "create_admin_variant";
+const PUT_ADMIN_VARIANT_ROUTE: &str = "put_admin_variant";
+const PATCH_ADMIN_VARIANT_ROUTE: &str = "patch_admin_variant";
+const DELETE_ADMIN_VARIANT_ROUTE: &str = "delete_admin_variant";
 const LIST_ADMIN_ORDERS_ROUTE: &str = "list_admin_orders";
 const PATCH_ADMIN_ORDER_ROUTE: &str = "patch_admin_order";
 const CREATE_SANDBOX_JOB_ROUTE: &str = "create_sandbox_job";
@@ -168,6 +180,7 @@ pub fn commerce_http_kernel(config: CommerceFrontConfig) -> AsyncHttpKernel {
             .cloned();
         let id = request.attributes().get::<String>("id").cloned();
         let line_id = request.attributes().get::<String>("line_id").cloned();
+        let variant_id = request.attributes().get::<String>("variant_id").cloned();
         let body = request.body().to_vec();
         let idempotency = idempotency_key_from_headers(request.headers());
         let bearer = bearer_from_headers(request.headers());
@@ -181,6 +194,7 @@ pub fn commerce_http_kernel(config: CommerceFrontConfig) -> AsyncHttpKernel {
                         query: query.as_deref(),
                         id: id.as_deref(),
                         line_id: line_id.as_deref(),
+                        variant_id: variant_id.as_deref(),
                         body: &body,
                         idempotency: idempotency.as_deref(),
                         bearer: bearer.as_deref(),
@@ -206,6 +220,7 @@ struct DispatchInput<'req> {
     query: Option<&'req str>,
     id: Option<&'req str>,
     line_id: Option<&'req str>,
+    variant_id: Option<&'req str>,
     body: &'req [u8],
     idempotency: Option<&'req str>,
     bearer: Option<&'req str>,
@@ -310,25 +325,18 @@ async fn dispatch_operator_route(
     input: &DispatchInput<'_>,
 ) -> Response {
     match route_name {
-        LIST_ADMIN_PRODUCTS_ROUTE => {
-            list_admin_products_via_catalog(
-                &config.admin_auth,
-                input.bearer,
-                config.catalog.as_ref(),
-                input.query,
-            )
-            .await
-        }
-        PATCH_ADMIN_PRODUCT_ROUTE => {
-            patch_admin_product_via_catalog(
-                &config.admin_auth,
-                input.bearer,
-                config.catalog.as_ref(),
-                config.catalog_cache.as_ref(),
-                input.id,
-                input.body,
-            )
-            .await
+        LIST_ADMIN_CATEGORIES_ROUTE
+        | LIST_ADMIN_PRODUCTS_ROUTE
+        | GET_ADMIN_PRODUCT_ROUTE
+        | CREATE_ADMIN_PRODUCT_ROUTE
+        | PUT_ADMIN_PRODUCT_ROUTE
+        | PATCH_ADMIN_PRODUCT_ROUTE
+        | DELETE_ADMIN_PRODUCT_ROUTE
+        | CREATE_ADMIN_VARIANT_ROUTE
+        | PUT_ADMIN_VARIANT_ROUTE
+        | PATCH_ADMIN_VARIANT_ROUTE
+        | DELETE_ADMIN_VARIANT_ROUTE => {
+            dispatch_admin_catalog_route(route_name, config, input).await
         }
         LIST_ADMIN_ORDERS_ROUTE => {
             list_admin_orders_via_catalog(
@@ -560,6 +568,165 @@ async fn list_admin_products_via_catalog(
     .await
 }
 
+async fn dispatch_admin_catalog_route(
+    route_name: &str,
+    config: &CommerceFrontConfig,
+    input: &DispatchInput<'_>,
+) -> Response {
+    match route_name {
+        LIST_ADMIN_CATEGORIES_ROUTE => {
+            list_admin_categories_via_catalog(
+                &config.admin_auth,
+                input.bearer,
+                config.catalog.as_ref(),
+                input.query,
+            )
+            .await
+        }
+        LIST_ADMIN_PRODUCTS_ROUTE => {
+            list_admin_products_via_catalog(
+                &config.admin_auth,
+                input.bearer,
+                config.catalog.as_ref(),
+                input.query,
+            )
+            .await
+        }
+        GET_ADMIN_PRODUCT_ROUTE => {
+            get_admin_product_via_catalog(
+                &config.admin_auth,
+                input.bearer,
+                config.catalog.as_ref(),
+                input.id,
+            )
+            .await
+        }
+        CREATE_ADMIN_PRODUCT_ROUTE => {
+            create_admin_product_via_catalog(
+                &config.admin_auth,
+                input.bearer,
+                config.catalog.as_ref(),
+                config.catalog_cache.as_ref(),
+                input.body,
+            )
+            .await
+        }
+        PUT_ADMIN_PRODUCT_ROUTE | PATCH_ADMIN_PRODUCT_ROUTE => {
+            patch_admin_product_via_catalog(
+                &config.admin_auth,
+                input.bearer,
+                config.catalog.as_ref(),
+                config.catalog_cache.as_ref(),
+                input.id,
+                input.body,
+            )
+            .await
+        }
+        DELETE_ADMIN_PRODUCT_ROUTE => {
+            delete_admin_product_via_catalog(
+                &config.admin_auth,
+                input.bearer,
+                config.catalog.as_ref(),
+                config.catalog_cache.as_ref(),
+                config.cart_hub.as_ref(),
+                input.id,
+            )
+            .await
+        }
+        CREATE_ADMIN_VARIANT_ROUTE => {
+            create_admin_variant_via_catalog(
+                &config.admin_auth,
+                input.bearer,
+                config.catalog.as_ref(),
+                config.catalog_cache.as_ref(),
+                input.id,
+                input.body,
+            )
+            .await
+        }
+        PUT_ADMIN_VARIANT_ROUTE | PATCH_ADMIN_VARIANT_ROUTE => {
+            patch_admin_variant_via_catalog(
+                &config.admin_auth,
+                input.bearer,
+                config.catalog.as_ref(),
+                config.catalog_cache.as_ref(),
+                input.id,
+                input.variant_id,
+                input.body,
+            )
+            .await
+        }
+        DELETE_ADMIN_VARIANT_ROUTE => {
+            delete_admin_variant_via_catalog(
+                &config.admin_auth,
+                input.bearer,
+                config.catalog.as_ref(),
+                config.catalog_cache.as_ref(),
+                config.cart_hub.as_ref(),
+                input.id,
+                input.variant_id,
+            )
+            .await
+        }
+        _ => api_error_json_response(&ApiError::NotFound),
+    }
+}
+
+async fn list_admin_categories_via_catalog(
+    auth: &AdminAuthConfig,
+    bearer: Option<&str>,
+    catalog: Option<&CatalogRepository>,
+    query: Option<&str>,
+) -> Response {
+    if let Err(error) = auth.authorize_bearer(bearer) {
+        return api_error_json_response(&error);
+    }
+    let Some(catalog) = catalog else {
+        return api_error_json_response(&ApiError::Internal);
+    };
+    list_admin_categories_response(
+        auth,
+        bearer,
+        catalog,
+        &ListAdminProductsQuery::from_query_string(query),
+    )
+    .await
+}
+
+async fn get_admin_product_via_catalog(
+    auth: &AdminAuthConfig,
+    bearer: Option<&str>,
+    catalog: Option<&CatalogRepository>,
+    product_id: Option<&str>,
+) -> Response {
+    if let Err(error) = auth.authorize_bearer(bearer) {
+        return api_error_json_response(&error);
+    }
+    let Some(catalog) = catalog else {
+        return api_error_json_response(&ApiError::Internal);
+    };
+    let Some(product_id) = product_id else {
+        return api_error_json_response(&ApiError::NotFound);
+    };
+    get_admin_product_response(auth, bearer, catalog, product_id).await
+}
+
+async fn create_admin_product_via_catalog(
+    auth: &AdminAuthConfig,
+    bearer: Option<&str>,
+    catalog: Option<&CatalogRepository>,
+    cache: Option<&CatalogCache>,
+    body: &[u8],
+) -> Response {
+    if let Err(error) = auth.authorize_bearer(bearer) {
+        return api_error_json_response(&error);
+    }
+    let Some(catalog) = catalog else {
+        return api_error_json_response(&ApiError::Internal);
+    };
+    create_admin_product_response(auth, bearer, catalog, body, cache).await
+}
+
 async fn patch_admin_product_via_catalog(
     auth: &AdminAuthConfig,
     bearer: Option<&str>,
@@ -578,6 +745,91 @@ async fn patch_admin_product_via_catalog(
         return api_error_json_response(&ApiError::NotFound);
     };
     patch_admin_product_response(auth, bearer, catalog, product_id, body, cache).await
+}
+
+async fn delete_admin_product_via_catalog(
+    auth: &AdminAuthConfig,
+    bearer: Option<&str>,
+    catalog: Option<&CatalogRepository>,
+    cache: Option<&CatalogCache>,
+    cart_hub: Option<&CartHub>,
+    product_id: Option<&str>,
+) -> Response {
+    if let Err(error) = auth.authorize_bearer(bearer) {
+        return api_error_json_response(&error);
+    }
+    let Some(catalog) = catalog else {
+        return api_error_json_response(&ApiError::Internal);
+    };
+    let Some(product_id) = product_id else {
+        return api_error_json_response(&ApiError::NotFound);
+    };
+    delete_admin_product_response(auth, bearer, catalog, product_id, cache, cart_hub).await
+}
+
+async fn create_admin_variant_via_catalog(
+    auth: &AdminAuthConfig,
+    bearer: Option<&str>,
+    catalog: Option<&CatalogRepository>,
+    cache: Option<&CatalogCache>,
+    product_id: Option<&str>,
+    body: &[u8],
+) -> Response {
+    if let Err(error) = auth.authorize_bearer(bearer) {
+        return api_error_json_response(&error);
+    }
+    let Some(catalog) = catalog else {
+        return api_error_json_response(&ApiError::Internal);
+    };
+    let Some(product_id) = product_id else {
+        return api_error_json_response(&ApiError::NotFound);
+    };
+    create_admin_variant_response(auth, bearer, catalog, product_id, body, cache).await
+}
+
+async fn patch_admin_variant_via_catalog(
+    auth: &AdminAuthConfig,
+    bearer: Option<&str>,
+    catalog: Option<&CatalogRepository>,
+    cache: Option<&CatalogCache>,
+    product_id: Option<&str>,
+    variant_id: Option<&str>,
+    body: &[u8],
+) -> Response {
+    if let Err(error) = auth.authorize_bearer(bearer) {
+        return api_error_json_response(&error);
+    }
+    let Some(catalog) = catalog else {
+        return api_error_json_response(&ApiError::Internal);
+    };
+    let (Some(product_id), Some(variant_id)) = (product_id, variant_id) else {
+        return api_error_json_response(&ApiError::NotFound);
+    };
+    patch_admin_variant_response(auth, bearer, catalog, product_id, variant_id, body, cache).await
+}
+
+async fn delete_admin_variant_via_catalog(
+    auth: &AdminAuthConfig,
+    bearer: Option<&str>,
+    catalog: Option<&CatalogRepository>,
+    cache: Option<&CatalogCache>,
+    cart_hub: Option<&CartHub>,
+    product_id: Option<&str>,
+    variant_id: Option<&str>,
+) -> Response {
+    if let Err(error) = auth.authorize_bearer(bearer) {
+        return api_error_json_response(&error);
+    }
+    let Some(catalog) = catalog else {
+        return api_error_json_response(&ApiError::Internal);
+    };
+    let (Some(product_id), Some(variant_id)) = (product_id, variant_id) else {
+        return api_error_json_response(&ApiError::NotFound);
+    };
+    delete_admin_variant_response(
+        auth, bearer, catalog, product_id, variant_id, cache, cart_hub,
+    )
+    .await
 }
 
 async fn list_admin_orders_via_catalog(
@@ -834,6 +1086,14 @@ fn add_admin_and_ops_routes(collection: &mut RouteCollection, admin_prefix: &str
 }
 
 fn add_admin_catalog_routes(collection: &mut RouteCollection, admin_prefix: &str) {
+    let admin_categories = format!("/v1/{admin_prefix}/categories");
+    collection
+        .add(Route::with_method(
+            LIST_ADMIN_CATEGORIES_ROUTE,
+            &admin_categories,
+            Method::Get,
+        ))
+        .expect("list admin categories route");
     let admin_products = format!("/v1/{admin_prefix}/products");
     collection
         .add(Route::with_method(
@@ -842,7 +1102,28 @@ fn add_admin_catalog_routes(collection: &mut RouteCollection, admin_prefix: &str
             Method::Get,
         ))
         .expect("list admin products route");
+    collection
+        .add(Route::with_method(
+            CREATE_ADMIN_PRODUCT_ROUTE,
+            &admin_products,
+            Method::Post,
+        ))
+        .expect("create admin product route");
     let admin_product = format!("/v1/{admin_prefix}/products/{{id}}");
+    collection
+        .add(Route::with_method(
+            GET_ADMIN_PRODUCT_ROUTE,
+            &admin_product,
+            Method::Get,
+        ))
+        .expect("get admin product route");
+    collection
+        .add(Route::with_method(
+            PUT_ADMIN_PRODUCT_ROUTE,
+            &admin_product,
+            Method::Put,
+        ))
+        .expect("put admin product route");
     collection
         .add(Route::with_method(
             PATCH_ADMIN_PRODUCT_ROUTE,
@@ -850,6 +1131,43 @@ fn add_admin_catalog_routes(collection: &mut RouteCollection, admin_prefix: &str
             Method::Patch,
         ))
         .expect("patch admin product route");
+    collection
+        .add(Route::with_method(
+            DELETE_ADMIN_PRODUCT_ROUTE,
+            &admin_product,
+            Method::Delete,
+        ))
+        .expect("delete admin product route");
+    let admin_variants = format!("/v1/{admin_prefix}/products/{{id}}/variants");
+    collection
+        .add(Route::with_method(
+            CREATE_ADMIN_VARIANT_ROUTE,
+            &admin_variants,
+            Method::Post,
+        ))
+        .expect("create admin variant route");
+    let admin_variant = format!("/v1/{admin_prefix}/products/{{id}}/variants/{{variant_id}}");
+    collection
+        .add(Route::with_method(
+            PUT_ADMIN_VARIANT_ROUTE,
+            &admin_variant,
+            Method::Put,
+        ))
+        .expect("put admin variant route");
+    collection
+        .add(Route::with_method(
+            PATCH_ADMIN_VARIANT_ROUTE,
+            &admin_variant,
+            Method::Patch,
+        ))
+        .expect("patch admin variant route");
+    collection
+        .add(Route::with_method(
+            DELETE_ADMIN_VARIANT_ROUTE,
+            &admin_variant,
+            Method::Delete,
+        ))
+        .expect("delete admin variant route");
     let admin_orders = format!("/v1/{admin_prefix}/orders");
     collection
         .add(Route::with_method(
@@ -1045,9 +1363,49 @@ pub async fn serenade_dispatch(
     }
 }
 
+fn configure_admin_catalog_routes(cfg: &mut actix_web::web::ServiceConfig, admin_prefix: &str) {
+    let admin_categories = format!("/v1/{admin_prefix}/categories");
+    let admin_products = format!("/v1/{admin_prefix}/products");
+    let admin_product = format!("/v1/{admin_prefix}/products/{{id}}");
+    let admin_variants = format!("/v1/{admin_prefix}/products/{{id}}/variants");
+    let admin_variant = format!("/v1/{admin_prefix}/products/{{id}}/variants/{{variant_id}}");
+    cfg.route(
+        &admin_categories,
+        actix_web::web::get().to(serenade_dispatch),
+    )
+    .route(&admin_products, actix_web::web::get().to(serenade_dispatch))
+    .route(
+        &admin_products,
+        actix_web::web::post().to(serenade_dispatch),
+    )
+    .route(&admin_product, actix_web::web::get().to(serenade_dispatch))
+    .route(&admin_product, actix_web::web::put().to(serenade_dispatch))
+    .route(
+        &admin_product,
+        actix_web::web::patch().to(serenade_dispatch),
+    )
+    .route(
+        &admin_product,
+        actix_web::web::delete().to(serenade_dispatch),
+    )
+    .route(
+        &admin_variants,
+        actix_web::web::post().to(serenade_dispatch),
+    )
+    .route(&admin_variant, actix_web::web::put().to(serenade_dispatch))
+    .route(
+        &admin_variant,
+        actix_web::web::patch().to(serenade_dispatch),
+    )
+    .route(
+        &admin_variant,
+        actix_web::web::delete().to(serenade_dispatch),
+    );
+}
+
 /// Registers Serenade-fronted routes on an Actix config (compose with leftover Actix commerce).
 pub fn configure_serenade_front(cfg: &mut actix_web::web::ServiceConfig, admin_prefix: &str) {
-    let admin_products = format!("/v1/{admin_prefix}/products");
+    configure_admin_catalog_routes(cfg, admin_prefix);
     let admin_orders = format!("/v1/{admin_prefix}/orders");
     let admin_order = format!("/v1/{admin_prefix}/orders/{{id}}");
     let sandbox_jobs = format!("/v1/{admin_prefix}/sandbox/jobs");
@@ -1091,7 +1449,6 @@ pub fn configure_serenade_front(cfg: &mut actix_web::web::ServiceConfig, admin_p
         )
         .route("/v1/webmcp.js", actix_web::web::get().to(serenade_dispatch))
         .route("/openapi.json", actix_web::web::get().to(serenade_dispatch))
-        .route(&admin_products, actix_web::web::get().to(serenade_dispatch))
         .route(&admin_orders, actix_web::web::get().to(serenade_dispatch))
         .route(&admin_order, actix_web::web::patch().to(serenade_dispatch))
         .route(&sandbox_jobs, actix_web::web::post().to(serenade_dispatch))
@@ -1823,6 +2180,7 @@ mod tests {
             query: None,
             id: None,
             line_id: None,
+            variant_id: None,
             body: &[],
             idempotency: None,
             bearer: None,
@@ -1892,6 +2250,7 @@ mod tests {
             query: None,
             id: None,
             line_id: None,
+            variant_id: None,
             body,
             idempotency: None,
             bearer: Some("tok"),
@@ -2042,6 +2401,7 @@ mod tests {
             query: None,
             id: Some(job.id.as_str()),
             line_id: None,
+            variant_id: None,
             body: &[],
             idempotency: None,
             bearer: Some("tok"),
@@ -2055,6 +2415,7 @@ mod tests {
             query: None,
             id: Some("missing"),
             line_id: None,
+            variant_id: None,
             body: &[],
             idempotency: None,
             bearer: Some("tok"),
@@ -2124,5 +2485,247 @@ mod tests {
             discard_status == 200 || discard_status == 422,
             "unexpected discard status {discard_status}"
         );
+    }
+
+    #[cfg(feature = "persist-sqlx")]
+    #[tokio::test]
+    async fn dispatch_admin_catalog_guards_auth_missing_catalog_and_params() {
+        let auth = AdminAuthConfig::from_token("tok");
+        let empty_cfg = CommerceFrontConfig {
+            admin_auth: auth.clone(),
+            ..CommerceFrontConfig::test_default()
+        };
+        let input_unauth = DispatchInput {
+            query: None,
+            id: Some("p1"),
+            line_id: None,
+            variant_id: Some("v1"),
+            body: b"{}",
+            idempotency: None,
+            bearer: None,
+            client_key: "anon",
+        };
+        let input_ok = DispatchInput {
+            bearer: Some("tok"),
+            query: Some("limit=10"),
+            ..input_unauth
+        };
+        for route in [
+            LIST_ADMIN_CATEGORIES_ROUTE,
+            LIST_ADMIN_PRODUCTS_ROUTE,
+            GET_ADMIN_PRODUCT_ROUTE,
+            CREATE_ADMIN_PRODUCT_ROUTE,
+            PUT_ADMIN_PRODUCT_ROUTE,
+            PATCH_ADMIN_PRODUCT_ROUTE,
+            DELETE_ADMIN_PRODUCT_ROUTE,
+            CREATE_ADMIN_VARIANT_ROUTE,
+            PUT_ADMIN_VARIANT_ROUTE,
+            PATCH_ADMIN_VARIANT_ROUTE,
+            DELETE_ADMIN_VARIANT_ROUTE,
+        ] {
+            assert_eq!(
+                dispatch_admin_catalog_route(route, &empty_cfg, &input_unauth)
+                    .await
+                    .status(),
+                401
+            );
+            assert_eq!(
+                dispatch_admin_catalog_route(route, &empty_cfg, &input_ok)
+                    .await
+                    .status(),
+                500
+            );
+        }
+        assert_eq!(
+            dispatch_admin_catalog_route("unknown_admin_route", &empty_cfg, &input_ok)
+                .await
+                .status(),
+            404
+        );
+    }
+
+    #[cfg(feature = "persist-sqlx")]
+    async fn assert_admin_catalog_crud_flow(
+        cfg: &CommerceFrontConfig,
+        input_ok: &DispatchInput<'_>,
+    ) {
+        let created = dispatch_admin_catalog_route(CREATE_ADMIN_PRODUCT_ROUTE, cfg, &DispatchInput { body: br#"{"name":"Lamp","variants":[{"sku":"LMP-1","price_minor":4500,"currency":"EUR","stock_quantity":2}]}"#, ..*input_ok }).await;
+        assert_eq!(created.status(), 201);
+        let detail: crate::ProductDetailResponse = serde_json::from_slice(created.body()).unwrap();
+        assert_eq!(
+            dispatch_admin_catalog_route(
+                GET_ADMIN_PRODUCT_ROUTE,
+                cfg,
+                &DispatchInput {
+                    id: Some(&detail.id),
+                    ..*input_ok
+                }
+            )
+            .await
+            .status(),
+            200
+        );
+        assert_eq!(
+            dispatch_admin_catalog_route(
+                PATCH_ADMIN_PRODUCT_ROUTE,
+                cfg,
+                &DispatchInput {
+                    id: Some(&detail.id),
+                    body: br#"{"name":"Desk Lamp"}"#,
+                    ..*input_ok
+                }
+            )
+            .await
+            .status(),
+            200
+        );
+        let var_created = dispatch_admin_catalog_route(
+            CREATE_ADMIN_VARIANT_ROUTE,
+            cfg,
+            &DispatchInput {
+                id: Some(&detail.id),
+                body: br#"{"sku":"LMP-2","price_minor":5000,"currency":"EUR","stock_quantity":1}"#,
+                ..*input_ok
+            },
+        )
+        .await;
+        assert_eq!(var_created.status(), 201);
+        let var_dto: crate::ProductVariantResponse =
+            serde_json::from_slice(var_created.body()).unwrap();
+        assert_eq!(
+            dispatch_admin_catalog_route(
+                PUT_ADMIN_VARIANT_ROUTE,
+                cfg,
+                &DispatchInput {
+                    id: Some(&detail.id),
+                    variant_id: Some(&var_dto.id),
+                    body: br#"{"stock_quantity":9}"#,
+                    ..*input_ok
+                }
+            )
+            .await
+            .status(),
+            200
+        );
+        assert_eq!(
+            dispatch_admin_catalog_route(
+                DELETE_ADMIN_VARIANT_ROUTE,
+                cfg,
+                &DispatchInput {
+                    id: Some(&detail.id),
+                    variant_id: Some(&var_dto.id),
+                    ..*input_ok
+                }
+            )
+            .await
+            .status(),
+            204
+        );
+        assert_eq!(
+            dispatch_admin_catalog_route(
+                DELETE_ADMIN_PRODUCT_ROUTE,
+                cfg,
+                &DispatchInput {
+                    id: Some(&detail.id),
+                    ..*input_ok
+                }
+            )
+            .await
+            .status(),
+            204
+        );
+    }
+
+    #[cfg(feature = "persist-sqlx")]
+    #[tokio::test]
+    async fn dispatch_admin_catalog_crud_happy_path_and_missing_ids() {
+        use rustashop_persist_sqlx::{SqlxCatalogRepository, migrate, seed_catalog};
+        use sqlx::postgres::PgPoolOptions;
+
+        let url = std::env::var("DATABASE_URL").expect("DATABASE_URL");
+        let pool = PgPoolOptions::new()
+            .max_connections(1)
+            .connect(&url)
+            .await
+            .expect("connect");
+        sqlx::query("SELECT pg_advisory_lock(874_521)")
+            .execute(&pool)
+            .await
+            .expect("lock");
+        sqlx::query("DROP SCHEMA public CASCADE")
+            .execute(&pool)
+            .await
+            .expect("drop");
+        sqlx::query("CREATE SCHEMA public")
+            .execute(&pool)
+            .await
+            .expect("create");
+        migrate(&pool).await.expect("migrate");
+        seed_catalog(&pool).await.expect("seed");
+        let cfg = CommerceFrontConfig {
+            admin_auth: AdminAuthConfig::from_token("tok"),
+            catalog: Some(SqlxCatalogRepository::new(pool.clone())),
+            catalog_cache: Some(CatalogCache::with_ttl(None)),
+            cart_hub: Some(CartHub::new()),
+            ..CommerceFrontConfig::test_default()
+        };
+        let input_ok = DispatchInput {
+            query: Some("limit=10"),
+            id: Some("p1"),
+            line_id: None,
+            variant_id: Some("v1"),
+            body: b"{}",
+            idempotency: None,
+            bearer: Some("tok"),
+            client_key: "anon",
+        };
+        let input_no_id = DispatchInput {
+            id: None,
+            variant_id: None,
+            ..input_ok
+        };
+        let input_missing_variant = DispatchInput {
+            variant_id: None,
+            ..input_ok
+        };
+        for route in [
+            GET_ADMIN_PRODUCT_ROUTE,
+            PATCH_ADMIN_PRODUCT_ROUTE,
+            DELETE_ADMIN_PRODUCT_ROUTE,
+            CREATE_ADMIN_VARIANT_ROUTE,
+        ] {
+            assert_eq!(
+                dispatch_admin_catalog_route(route, &cfg, &input_no_id)
+                    .await
+                    .status(),
+                404
+            );
+        }
+        for route in [PATCH_ADMIN_VARIANT_ROUTE, DELETE_ADMIN_VARIANT_ROUTE] {
+            assert_eq!(
+                dispatch_admin_catalog_route(route, &cfg, &input_missing_variant)
+                    .await
+                    .status(),
+                404
+            );
+        }
+        assert_eq!(
+            dispatch_admin_catalog_route(LIST_ADMIN_CATEGORIES_ROUTE, &cfg, &input_ok)
+                .await
+                .status(),
+            200
+        );
+        assert_eq!(
+            dispatch_admin_catalog_route(LIST_ADMIN_PRODUCTS_ROUTE, &cfg, &input_ok)
+                .await
+                .status(),
+            200
+        );
+        assert_admin_catalog_crud_flow(&cfg, &input_ok).await;
+        sqlx::query("SELECT pg_advisory_unlock(874_521)")
+            .execute(&pool)
+            .await
+            .expect("unlock");
+        pool.close().await;
     }
 }

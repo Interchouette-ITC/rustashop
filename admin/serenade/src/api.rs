@@ -119,19 +119,145 @@ struct PatchOrderBody<'a> {
     status: &'a str,
 }
 
+/// Category row from `GET /v1/{admin}/categories`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
+pub struct Category {
+    pub id: String,
+    pub parent_id: Option<String>,
+    pub slug: String,
+    pub name: String,
+}
+
+/// Paginated category list.
+#[derive(Clone, Debug, Deserialize)]
+pub struct CategoryListResponse {
+    pub items: Vec<Category>,
+}
+
+/// Variant row nested under product detail.
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
+pub struct ProductVariant {
+    pub id: String,
+    pub product_id: String,
+    pub sku: String,
+    pub name: Option<String>,
+    pub price: Money,
+    pub stock_quantity: i32,
+}
+
 /// Product row from `GET /v1/{admin}/products`.
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
 pub struct Product {
     pub id: String,
+    #[serde(default)]
+    pub category_id: Option<String>,
     pub slug: String,
     pub name: String,
+    #[serde(default)]
+    pub description: Option<String>,
     pub enabled: bool,
+}
+
+/// Product detail including variants from admin GET/POST/PATCH.
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
+pub struct ProductDetail {
+    pub id: String,
+    #[serde(default)]
+    pub category_id: Option<String>,
+    pub slug: String,
+    pub name: String,
+    #[serde(default)]
+    pub description: Option<String>,
+    pub enabled: bool,
+    #[serde(default)]
+    pub variants: Vec<ProductVariant>,
+}
+
+impl From<ProductDetail> for Product {
+    fn from(detail: ProductDetail) -> Self {
+        Self {
+            id: detail.id,
+            category_id: detail.category_id,
+            slug: detail.slug,
+            name: detail.name,
+            description: detail.description,
+            enabled: detail.enabled,
+        }
+    }
 }
 
 /// Paginated product list.
 #[derive(Clone, Debug, Deserialize)]
 pub struct ProductListResponse {
     pub items: Vec<Product>,
+}
+
+/// Variant payload for product creation.
+#[derive(Clone, Debug, Serialize)]
+pub struct CreateVariantBody {
+    pub sku: String,
+    pub name: Option<String>,
+    pub price_minor: i64,
+    pub currency: String,
+    pub stock_quantity: i32,
+}
+
+/// Body for `POST /v1/{admin}/products`.
+#[derive(Clone, Debug, Serialize)]
+pub struct CreateProductBody {
+    pub name: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub slug: Option<String>,
+    pub description: Option<String>,
+    pub category_id: Option<String>,
+    pub enabled: bool,
+    pub variants: Vec<CreateVariantBody>,
+}
+
+/// Variant upsert payload inside product PATCH.
+#[derive(Clone, Debug, Serialize)]
+pub struct UpsertVariantBody {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub id: Option<String>,
+    pub sku: String,
+    pub name: Option<String>,
+    pub price_minor: i64,
+    pub currency: String,
+    pub stock_quantity: i32,
+}
+
+/// Body for `PATCH /v1/{admin}/products/{id}`.
+#[derive(Clone, Debug, Serialize, Default)]
+pub struct PatchProductBody {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub slug: Option<String>,
+    #[allow(clippy::option_option)]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub description: Option<Option<String>>,
+    #[allow(clippy::option_option)]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub category_id: Option<Option<String>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub enabled: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub variants: Option<Vec<UpsertVariantBody>>,
+}
+
+#[derive(Deserialize)]
+struct ApiErrorPayload {
+    error: String,
+}
+
+async fn read_error(label: &str, resp: gloo_net::http::Response) -> String {
+    let status = resp.status();
+    if let Ok(payload) = resp.json::<ApiErrorPayload>().await
+        && !payload.error.trim().is_empty()
+    {
+        return payload.error;
+    }
+    format!("{label} HTTP {status}")
 }
 
 /// Lists admin orders with bearer auth.
@@ -146,7 +272,7 @@ pub async fn list_orders(token: &str) -> Result<Vec<Order>, String> {
         .await
         .map_err(|e| e.to_string())?;
     if !resp.ok() {
-        return Err(format!("orders list HTTP {}", resp.status()));
+        return Err(read_error("orders list", resp).await);
     }
     let body: OrderListResponse = resp.json().await.map_err(|e| e.to_string())?;
     Ok(body.items)
@@ -171,9 +297,27 @@ pub async fn patch_order_status(
         .await
         .map_err(|e| e.to_string())?;
     if !resp.ok() {
-        return Err(format!("order patch HTTP {}", resp.status()));
+        return Err(read_error("order patch", resp).await);
     }
     resp.json().await.map_err(|e| e.to_string())
+}
+
+/// Lists admin categories.
+///
+/// # Errors
+///
+/// Returns a human-readable error when the request or JSON decode fails.
+pub async fn list_categories(token: &str) -> Result<Vec<Category>, String> {
+    let resp = Request::get(&admin_url("categories?limit=100"))
+        .header("Authorization", &format!("Bearer {token}"))
+        .send()
+        .await
+        .map_err(|e| e.to_string())?;
+    if !resp.ok() {
+        return Err(read_error("categories list", resp).await);
+    }
+    let body: CategoryListResponse = resp.json().await.map_err(|e| e.to_string())?;
+    Ok(body.items)
 }
 
 /// Lists admin products (includes disabled).
@@ -188,10 +332,110 @@ pub async fn list_products(token: &str) -> Result<Vec<Product>, String> {
         .await
         .map_err(|e| e.to_string())?;
     if !resp.ok() {
-        return Err(format!("products list HTTP {}", resp.status()));
+        return Err(read_error("products list", resp).await);
     }
     let body: ProductListResponse = resp.json().await.map_err(|e| e.to_string())?;
     Ok(body.items)
+}
+
+/// Loads one product with all variants.
+///
+/// # Errors
+///
+/// Returns a human-readable error when the request or JSON decode fails.
+pub async fn get_product(token: &str, product_id: &str) -> Result<ProductDetail, String> {
+    let resp = Request::get(&admin_url(&format!("products/{product_id}")))
+        .header("Authorization", &format!("Bearer {token}"))
+        .send()
+        .await
+        .map_err(|e| e.to_string())?;
+    if !resp.ok() {
+        return Err(read_error("product get", resp).await);
+    }
+    resp.json().await.map_err(|e| e.to_string())
+}
+
+/// Creates a product with initial variants.
+///
+/// # Errors
+///
+/// Returns a human-readable error when the request or JSON decode fails.
+pub async fn create_product(
+    token: &str,
+    body: &CreateProductBody,
+) -> Result<ProductDetail, String> {
+    let resp = Request::post(&admin_url("products"))
+        .header("Authorization", &format!("Bearer {token}"))
+        .header("Content-Type", "application/json")
+        .json(body)
+        .map_err(|e| e.to_string())?
+        .send()
+        .await
+        .map_err(|e| e.to_string())?;
+    if !resp.ok() {
+        return Err(read_error("product create", resp).await);
+    }
+    resp.json().await.map_err(|e| e.to_string())
+}
+
+/// Updates product metadata and optional variants.
+///
+/// # Errors
+///
+/// Returns a human-readable error when the request or JSON decode fails.
+pub async fn patch_product(
+    token: &str,
+    product_id: &str,
+    body: &PatchProductBody,
+) -> Result<ProductDetail, String> {
+    let resp = Request::patch(&admin_url(&format!("products/{product_id}")))
+        .header("Authorization", &format!("Bearer {token}"))
+        .header("Content-Type", "application/json")
+        .json(body)
+        .map_err(|e| e.to_string())?
+        .send()
+        .await
+        .map_err(|e| e.to_string())?;
+    if !resp.ok() {
+        return Err(read_error("product update", resp).await);
+    }
+    resp.json().await.map_err(|e| e.to_string())
+}
+
+/// Deletes a product.
+///
+/// # Errors
+///
+/// Returns a human-readable error when the request fails.
+pub async fn delete_product(token: &str, product_id: &str) -> Result<(), String> {
+    let resp = Request::delete(&admin_url(&format!("products/{product_id}")))
+        .header("Authorization", &format!("Bearer {token}"))
+        .send()
+        .await
+        .map_err(|e| e.to_string())?;
+    if !resp.ok() {
+        return Err(read_error("product delete", resp).await);
+    }
+    Ok(())
+}
+
+/// Deletes a variant from a product.
+///
+/// # Errors
+///
+/// Returns a human-readable error when the request fails.
+pub async fn delete_variant(token: &str, product_id: &str, variant_id: &str) -> Result<(), String> {
+    let resp = Request::delete(&admin_url(&format!(
+        "products/{product_id}/variants/{variant_id}"
+    )))
+    .header("Authorization", &format!("Bearer {token}"))
+    .send()
+    .await
+    .map_err(|e| e.to_string())?;
+    if !resp.ok() {
+        return Err(read_error("variant delete", resp).await);
+    }
+    Ok(())
 }
 
 #[cfg(test)]

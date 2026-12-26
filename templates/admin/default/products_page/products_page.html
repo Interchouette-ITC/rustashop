@@ -1,39 +1,253 @@
-<section aria-labelledby="products-heading">
-  <h1 id="products-heading" class="admin__title">Products</h1>
-  <p class="admin__tagline">Product list from the operator API (includes disabled).</p>
+<section aria-labelledby="products-heading" class="rs-products">
+  <div class="rs-products__header">
+    <div>
+      <h1 id="products-heading" class="admin__title">Products</h1>
+      <p class="admin__tagline">Manage products, variants, prices, stock, and storefront visibility.</p>
+    </div>
+    @if (canShowActions) {
+    <div class="rs-products__actions">
+      <button type="button" class="admin__btn admin__btn--primary" (click)="startCreate()" [disabled]="busy">
+        + New product
+      </button>
+      <button type="button" class="admin__btn admin__btn--muted" (click)="reload()" [disabled]="busy">
+        Refresh
+      </button>
+    </div>
+    }
+  </div>
 
   @if (hasError) {
   <p class="admin__error" role="alert">{{ errorMessage }}</p>
   }
 
-  @if (loading) {
-  <p class="admin__tagline">Loading products...</p>
+  @if (hasNotice) {
+  <p class="rs-products__notice" role="status">{{ noticeMessage }}</p>
   }
 
   @if (needsToken) {
   <p class="admin__tagline">Set an admin bearer token in the bar (RUSTASHOP_ADMIN_API_TOKEN value).</p>
   }
 
+  @if (loading) {
+  <p class="admin__tagline">Loading products...</p>
+  }
+
+  @if (isEditing) {
+  <section class="admin__panel rs-products__editor" aria-labelledby="product-editor-heading">
+    <h2 id="product-editor-heading" class="admin__subtitle">{{ editorTitle }}</h2>
+
+    <div class="rs-products__grid">
+      <label class="rs-products__field">
+        <span class="rs-products__label">Name *</span>
+        <input
+          type="text"
+          class="admin__input"
+          placeholder="Ceramic Mug"
+          [value]="draftName"
+          (input)="onNameInput($event)"
+          [disabled]="busy"
+        />
+      </label>
+
+      <label class="rs-products__field">
+        <span class="rs-products__label">Slug</span>
+        <input
+          type="text"
+          class="admin__input"
+          placeholder="Auto-generated from name"
+          [value]="draftSlug"
+          (input)="onSlugInput($event)"
+          [disabled]="busy"
+        />
+      </label>
+
+      <label class="rs-products__field">
+        <span class="rs-products__label">Category</span>
+        <select
+          class="admin__select"
+          [value]="draftCategoryId"
+          (change)="onCategoryChange($event)"
+          [disabled]="busy"
+        >
+          <option value="">No category</option>
+          @for (cat_id of categoryIds; track cat_id) {
+          <option [value]="cat_id">{{ categoryName(cat_id) }}</option>
+          }
+        </select>
+      </label>
+
+      <label class="rs-products__field">
+        <span class="rs-products__label">Visibility</span>
+        <select
+          class="admin__select"
+          [value]="draftEnabledValue"
+          (change)="onEnabledChange($event)"
+          [disabled]="busy"
+        >
+          <option value="true">Enabled (visible on shop)</option>
+          <option value="false">Disabled (hidden)</option>
+        </select>
+      </label>
+    </div>
+
+    <label class="rs-products__field rs-products__field--full">
+      <span class="rs-products__label">Description</span>
+      <textarea
+        class="admin__input rs-products__textarea"
+        rows="3"
+        placeholder="Describe materials, dimensions, care instructions..."
+        [value]="draftDescription"
+        (input)="onDescriptionInput($event)"
+        [disabled]="busy"
+      ></textarea>
+    </label>
+
+    <div class="rs-products__variants">
+      <div class="rs-products__variants-head">
+        <h3 class="rs-products__variants-title">Variants</h3>
+        <button type="button" class="admin__btn admin__btn--muted" (click)="addVariantRow()" [disabled]="busy">
+          + Add variant
+        </button>
+      </div>
+      <p class="rs-products__hint">Enter prices as decimal amounts (for example 19.90). Stored safely as integer minor units.</p>
+
+      @for (key of variantKeys; track key) {
+      <div class="rs-products__variant-row">
+        <label class="rs-products__field">
+          <span class="rs-products__label">SKU *</span>
+          <input
+            type="text"
+            class="admin__input"
+            placeholder="MUG-RED"
+            [value]="variantSku(key)"
+            (input)="onVariantSkuInput(key, $event)"
+            [disabled]="busy"
+          />
+        </label>
+
+        <label class="rs-products__field">
+          <span class="rs-products__label">Label</span>
+          <input
+            type="text"
+            class="admin__input"
+            placeholder="Medium / Red"
+            [value]="variantName(key)"
+            (input)="onVariantNameInput(key, $event)"
+            [disabled]="busy"
+          />
+        </label>
+
+        <label class="rs-products__field">
+          <span class="rs-products__label">Price *</span>
+          <input
+            type="text"
+            inputmode="decimal"
+            class="admin__input"
+            placeholder="19.90"
+            [value]="variantPrice(key)"
+            (input)="onVariantPriceInput(key, $event)"
+            [disabled]="busy"
+          />
+        </label>
+
+        <label class="rs-products__field rs-products__field--narrow">
+          <span class="rs-products__label">Currency *</span>
+          <input
+            type="text"
+            maxlength="3"
+            class="admin__input"
+            placeholder="EUR"
+            [value]="variantCurrency(key)"
+            (input)="onVariantCurrencyInput(key, $event)"
+            [disabled]="busy"
+          />
+        </label>
+
+        <label class="rs-products__field rs-products__field--narrow">
+          <span class="rs-products__label">Stock *</span>
+          <input
+            type="number"
+            min="0"
+            step="1"
+            class="admin__input"
+            [value]="variantStock(key)"
+            (input)="onVariantStockInput(key, $event)"
+            [disabled]="busy"
+          />
+        </label>
+
+        <div class="rs-products__variant-remove">
+          <button
+            type="button"
+            class="admin__btn admin__btn--muted rs-products__btn-danger"
+            (click)="removeVariantRow(key)"
+            [disabled]="busy"
+          >
+            {{ variantRemoveLabel(key) }}
+          </button>
+        </div>
+      </div>
+      }
+    </div>
+
+    <div class="rs-products__editor-footer">
+      <button type="button" class="admin__btn admin__btn--primary" (click)="saveProduct()" [disabled]="busy">
+        Save product
+      </button>
+      <button type="button" class="admin__btn admin__btn--muted" (click)="cancelEdit()" [disabled]="busy">
+        Cancel
+      </button>
+    </div>
+  </section>
+  }
+
   @if (empty) {
-  <p class="admin__empty">No products.</p>
-  <button type="button" class="btn btn-outline-secondary btn-sm" (click)="reload()">Refresh</button>
+  <div class="admin__panel rs-products__empty">
+    <p class="admin__empty">No products yet. Create your first product to start building the catalog.</p>
+    <button type="button" class="admin__btn admin__btn--primary" (click)="startCreate()" [disabled]="busy">
+      + New product
+    </button>
+  </div>
   }
 
   @if (hasProducts) {
-  <div class="admin__panel">
-    <ul class="admin__table">
+  <div class="admin__panel rs-products__list-panel">
+    <div class="rs-products__table-head">
+      <span>Product</span>
+      <span>Slug</span>
+      <span>Category</span>
+      <span>Status</span>
+      <span class="rs-products__col-actions">Actions</span>
+    </div>
+    <ul class="admin__table rs-products__table">
       @for (id of productIds; track id) {
-      <li>
-        <span>{{ productName(id) }}</span>
-        <span>{{ productSlug(id) }}</span>
-        <span>{{ productEnabled(id) }}</span>
-        <code>{{ id }}</code>
+      <li class="rs-products__row">
+        <span class="rs-products__cell-main">
+          <strong>{{ productName(id) }}</strong>
+          <code class="rs-products__id">{{ id }}</code>
+        </span>
+        <code class="rs-products__slug">{{ productSlug(id) }}</code>
+        <span class="rs-products__muted">{{ productCategoryName(id) }}</span>
+        <span [class]="productStatusClass(id)">{{ productEnabled(id) }}</span>
+        <span class="rs-products__row-actions">
+          <button type="button" class="admin__btn admin__btn--muted" (click)="startEdit(id)" [disabled]="busy">
+            Edit
+          </button>
+          <button type="button" class="admin__btn admin__btn--muted" (click)="toggleEnabled(id)" [disabled]="busy">
+            {{ productToggleLabel(id) }}
+          </button>
+          <button
+            type="button"
+            class="admin__btn admin__btn--muted rs-products__btn-danger"
+            (click)="deleteProduct(id)"
+            [disabled]="busy"
+          >
+            {{ productDeleteLabel(id) }}
+          </button>
+        </span>
       </li>
       }
     </ul>
   </div>
-  <button type="button" class="btn btn-outline-secondary btn-sm" (click)="reload()" [disabled]="busy">
-    Refresh
-  </button>
   }
 </section>

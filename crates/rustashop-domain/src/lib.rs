@@ -18,7 +18,11 @@ pub use ai_tools::{
     tools_for_remote_mcp, tools_for_webmcp,
 };
 pub use cart::{Cart, CartLine, CartStatus};
-pub use catalog::{Category, Product, ProductVariant};
+pub use catalog::{
+    Category, NewProduct, NewProductVariant, Product, ProductVariant, UpdateProduct,
+    UpdateProductVariant, UpsertProductVariant, normalize_optional_text, validate_price,
+    validate_product_name, validate_sku, validate_stock,
+};
 pub use error::DomainError;
 pub use money::{Currency, Money};
 pub use order::{Order, OrderLine, OrderState, PAYMENT_STATUS_PENDING};
