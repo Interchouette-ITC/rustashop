@@ -233,8 +233,10 @@ pub struct PatchProductBody {
     pub name: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub slug: Option<String>,
+    #[allow(clippy::option_option)]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub description: Option<Option<String>>,
+    #[allow(clippy::option_option)]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub category_id: Option<Option<String>>,
     #[serde(skip_serializing_if = "Option::is_none")]

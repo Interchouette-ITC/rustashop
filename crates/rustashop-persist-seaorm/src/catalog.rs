@@ -483,12 +483,7 @@ async fn cleanup_cart_lines_for_variants<C: ConnectionTrait>(
         .all(db)
         .await
         .map_err(|error| internal(&error))?;
-    let open_cart_ids: Vec<Uuid> = carts
-        .iter()
-        .filter(|c| c.status == "open")
-        .map(|c| c.id)
-        .collect();
-    if !open_cart_ids.is_empty() {
+    if carts.iter().any(|c| c.status == "open") {
         return Err(PersistenceError::Conflict {
             constraint: "cart_line_variant_in_use",
         });

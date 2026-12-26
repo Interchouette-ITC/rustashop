@@ -193,6 +193,7 @@ async fn list_variants_rejects_corrupt_currency() {
     unlock(&pool).await;
 }
 
+#[allow(clippy::too_many_lines)]
 #[tokio::test]
 async fn sqlx_catalog_crud_and_order_snapshot_safety() {
     use rustashop_domain::{

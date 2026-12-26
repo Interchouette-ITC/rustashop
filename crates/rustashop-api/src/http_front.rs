@@ -325,97 +325,18 @@ async fn dispatch_operator_route(
     input: &DispatchInput<'_>,
 ) -> Response {
     match route_name {
-        LIST_ADMIN_CATEGORIES_ROUTE => {
-            list_admin_categories_via_catalog(
-                &config.admin_auth,
-                input.bearer,
-                config.catalog.as_ref(),
-                input.query,
-            )
-            .await
-        }
-        LIST_ADMIN_PRODUCTS_ROUTE => {
-            list_admin_products_via_catalog(
-                &config.admin_auth,
-                input.bearer,
-                config.catalog.as_ref(),
-                input.query,
-            )
-            .await
-        }
-        GET_ADMIN_PRODUCT_ROUTE => {
-            get_admin_product_via_catalog(
-                &config.admin_auth,
-                input.bearer,
-                config.catalog.as_ref(),
-                input.id,
-            )
-            .await
-        }
-        CREATE_ADMIN_PRODUCT_ROUTE => {
-            create_admin_product_via_catalog(
-                &config.admin_auth,
-                input.bearer,
-                config.catalog.as_ref(),
-                config.catalog_cache.as_ref(),
-                input.body,
-            )
-            .await
-        }
-        PUT_ADMIN_PRODUCT_ROUTE | PATCH_ADMIN_PRODUCT_ROUTE => {
-            patch_admin_product_via_catalog(
-                &config.admin_auth,
-                input.bearer,
-                config.catalog.as_ref(),
-                config.catalog_cache.as_ref(),
-                input.id,
-                input.body,
-            )
-            .await
-        }
-        DELETE_ADMIN_PRODUCT_ROUTE => {
-            delete_admin_product_via_catalog(
-                &config.admin_auth,
-                input.bearer,
-                config.catalog.as_ref(),
-                config.catalog_cache.as_ref(),
-                input.id,
-            )
-            .await
-        }
-        CREATE_ADMIN_VARIANT_ROUTE => {
-            create_admin_variant_via_catalog(
-                &config.admin_auth,
-                input.bearer,
-                config.catalog.as_ref(),
-                config.catalog_cache.as_ref(),
-                input.id,
-                input.body,
-            )
-            .await
-        }
-        PUT_ADMIN_VARIANT_ROUTE | PATCH_ADMIN_VARIANT_ROUTE => {
-            patch_admin_variant_via_catalog(
-                &config.admin_auth,
-                input.bearer,
-                config.catalog.as_ref(),
-                config.catalog_cache.as_ref(),
-                input.id,
-                input.variant_id,
-                input.body,
-            )
-            .await
-        }
-        DELETE_ADMIN_VARIANT_ROUTE => {
-            delete_admin_variant_via_catalog(
-                &config.admin_auth,
-                input.bearer,
-                config.catalog.as_ref(),
-                config.catalog_cache.as_ref(),
-                input.id,
-                input.variant_id,
-            )
-            .await
+        LIST_ADMIN_CATEGORIES_ROUTE
+        | LIST_ADMIN_PRODUCTS_ROUTE
+        | GET_ADMIN_PRODUCT_ROUTE
+        | CREATE_ADMIN_PRODUCT_ROUTE
+        | PUT_ADMIN_PRODUCT_ROUTE
+        | PATCH_ADMIN_PRODUCT_ROUTE
+        | DELETE_ADMIN_PRODUCT_ROUTE
+        | CREATE_ADMIN_VARIANT_ROUTE
+        | PUT_ADMIN_VARIANT_ROUTE
+        | PATCH_ADMIN_VARIANT_ROUTE
+        | DELETE_ADMIN_VARIANT_ROUTE => {
+            dispatch_admin_catalog_route(route_name, config, input).await
         }
         LIST_ADMIN_ORDERS_ROUTE => {
             list_admin_orders_via_catalog(
@@ -645,6 +566,108 @@ async fn list_admin_products_via_catalog(
         &ListAdminProductsQuery::from_query_string(query),
     )
     .await
+}
+
+async fn dispatch_admin_catalog_route(
+    route_name: &str,
+    config: &CommerceFrontConfig,
+    input: &DispatchInput<'_>,
+) -> Response {
+    match route_name {
+        LIST_ADMIN_CATEGORIES_ROUTE => {
+            list_admin_categories_via_catalog(
+                &config.admin_auth,
+                input.bearer,
+                config.catalog.as_ref(),
+                input.query,
+            )
+            .await
+        }
+        LIST_ADMIN_PRODUCTS_ROUTE => {
+            list_admin_products_via_catalog(
+                &config.admin_auth,
+                input.bearer,
+                config.catalog.as_ref(),
+                input.query,
+            )
+            .await
+        }
+        GET_ADMIN_PRODUCT_ROUTE => {
+            get_admin_product_via_catalog(
+                &config.admin_auth,
+                input.bearer,
+                config.catalog.as_ref(),
+                input.id,
+            )
+            .await
+        }
+        CREATE_ADMIN_PRODUCT_ROUTE => {
+            create_admin_product_via_catalog(
+                &config.admin_auth,
+                input.bearer,
+                config.catalog.as_ref(),
+                config.catalog_cache.as_ref(),
+                input.body,
+            )
+            .await
+        }
+        PUT_ADMIN_PRODUCT_ROUTE | PATCH_ADMIN_PRODUCT_ROUTE => {
+            patch_admin_product_via_catalog(
+                &config.admin_auth,
+                input.bearer,
+                config.catalog.as_ref(),
+                config.catalog_cache.as_ref(),
+                input.id,
+                input.body,
+            )
+            .await
+        }
+        DELETE_ADMIN_PRODUCT_ROUTE => {
+            delete_admin_product_via_catalog(
+                &config.admin_auth,
+                input.bearer,
+                config.catalog.as_ref(),
+                config.catalog_cache.as_ref(),
+                input.id,
+            )
+            .await
+        }
+        CREATE_ADMIN_VARIANT_ROUTE => {
+            create_admin_variant_via_catalog(
+                &config.admin_auth,
+                input.bearer,
+                config.catalog.as_ref(),
+                config.catalog_cache.as_ref(),
+                input.id,
+                input.body,
+            )
+            .await
+        }
+        PUT_ADMIN_VARIANT_ROUTE | PATCH_ADMIN_VARIANT_ROUTE => {
+            patch_admin_variant_via_catalog(
+                &config.admin_auth,
+                input.bearer,
+                config.catalog.as_ref(),
+                config.catalog_cache.as_ref(),
+                input.id,
+                input.variant_id,
+                input.body,
+            )
+            .await
+        }
+        DELETE_ADMIN_VARIANT_ROUTE => {
+            delete_admin_variant_via_catalog(
+                &config.admin_auth,
+                input.bearer,
+                config.catalog.as_ref(),
+                config.catalog_cache.as_ref(),
+                input.id,
+                input.variant_id,
+            )
+            .await
+        }
+        _ => api_error_json_response(&ApiError::NotFound),
+    }
 }
 
 async fn list_admin_categories_via_catalog(
@@ -1333,13 +1356,49 @@ pub async fn serenade_dispatch(
     }
 }
 
-/// Registers Serenade-fronted routes on an Actix config (compose with leftover Actix commerce).
-pub fn configure_serenade_front(cfg: &mut actix_web::web::ServiceConfig, admin_prefix: &str) {
+fn configure_admin_catalog_routes(cfg: &mut actix_web::web::ServiceConfig, admin_prefix: &str) {
     let admin_categories = format!("/v1/{admin_prefix}/categories");
     let admin_products = format!("/v1/{admin_prefix}/products");
     let admin_product = format!("/v1/{admin_prefix}/products/{{id}}");
     let admin_variants = format!("/v1/{admin_prefix}/products/{{id}}/variants");
     let admin_variant = format!("/v1/{admin_prefix}/products/{{id}}/variants/{{variant_id}}");
+    cfg.route(
+        &admin_categories,
+        actix_web::web::get().to(serenade_dispatch),
+    )
+    .route(&admin_products, actix_web::web::get().to(serenade_dispatch))
+    .route(
+        &admin_products,
+        actix_web::web::post().to(serenade_dispatch),
+    )
+    .route(&admin_product, actix_web::web::get().to(serenade_dispatch))
+    .route(&admin_product, actix_web::web::put().to(serenade_dispatch))
+    .route(
+        &admin_product,
+        actix_web::web::patch().to(serenade_dispatch),
+    )
+    .route(
+        &admin_product,
+        actix_web::web::delete().to(serenade_dispatch),
+    )
+    .route(
+        &admin_variants,
+        actix_web::web::post().to(serenade_dispatch),
+    )
+    .route(&admin_variant, actix_web::web::put().to(serenade_dispatch))
+    .route(
+        &admin_variant,
+        actix_web::web::patch().to(serenade_dispatch),
+    )
+    .route(
+        &admin_variant,
+        actix_web::web::delete().to(serenade_dispatch),
+    );
+}
+
+/// Registers Serenade-fronted routes on an Actix config (compose with leftover Actix commerce).
+pub fn configure_serenade_front(cfg: &mut actix_web::web::ServiceConfig, admin_prefix: &str) {
+    configure_admin_catalog_routes(cfg, admin_prefix);
     let admin_orders = format!("/v1/{admin_prefix}/orders");
     let admin_order = format!("/v1/{admin_prefix}/orders/{{id}}");
     let sandbox_jobs = format!("/v1/{admin_prefix}/sandbox/jobs");
@@ -1383,38 +1442,6 @@ pub fn configure_serenade_front(cfg: &mut actix_web::web::ServiceConfig, admin_p
         )
         .route("/v1/webmcp.js", actix_web::web::get().to(serenade_dispatch))
         .route("/openapi.json", actix_web::web::get().to(serenade_dispatch))
-        .route(
-            &admin_categories,
-            actix_web::web::get().to(serenade_dispatch),
-        )
-        .route(&admin_products, actix_web::web::get().to(serenade_dispatch))
-        .route(
-            &admin_products,
-            actix_web::web::post().to(serenade_dispatch),
-        )
-        .route(&admin_product, actix_web::web::get().to(serenade_dispatch))
-        .route(&admin_product, actix_web::web::put().to(serenade_dispatch))
-        .route(
-            &admin_product,
-            actix_web::web::patch().to(serenade_dispatch),
-        )
-        .route(
-            &admin_product,
-            actix_web::web::delete().to(serenade_dispatch),
-        )
-        .route(
-            &admin_variants,
-            actix_web::web::post().to(serenade_dispatch),
-        )
-        .route(&admin_variant, actix_web::web::put().to(serenade_dispatch))
-        .route(
-            &admin_variant,
-            actix_web::web::patch().to(serenade_dispatch),
-        )
-        .route(
-            &admin_variant,
-            actix_web::web::delete().to(serenade_dispatch),
-        )
         .route(&admin_orders, actix_web::web::get().to(serenade_dispatch))
         .route(&admin_order, actix_web::web::patch().to(serenade_dispatch))
         .route(&sandbox_jobs, actix_web::web::post().to(serenade_dispatch))

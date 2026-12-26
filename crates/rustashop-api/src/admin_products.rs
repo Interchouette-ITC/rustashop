@@ -25,6 +25,7 @@ const DEFAULT_LIMIT: u32 = 20;
 const MAX_LIMIT: u32 = 100;
 
 /// Deserializes a JSON property where absent = `None`, `null` = `Some(None)`, value = `Some(Some(v))`.
+#[allow(clippy::option_option)]
 fn deserialize_double_option<'de, D, T>(deserializer: D) -> Result<Option<Option<T>>, D::Error>
 where
     D: Deserializer<'de>,
@@ -196,6 +197,7 @@ pub struct UpdateAdminVariantRequest {
     /// Updated SKU when provided.
     pub sku: Option<String>,
     /// Updated variant label (`null` clears).
+    #[allow(clippy::option_option)]
     #[serde(default, deserialize_with = "deserialize_double_option")]
     #[schema(value_type = Option<String>, nullable = true)]
     pub name: Option<Option<String>>,
@@ -248,6 +250,7 @@ pub struct UpsertAdminVariantRequest {
     /// Variant SKU (required when creating).
     pub sku: Option<String>,
     /// Optional variant label (`null` clears on update).
+    #[allow(clippy::option_option)]
     #[serde(default, deserialize_with = "deserialize_double_option")]
     #[schema(value_type = Option<String>, nullable = true)]
     pub name: Option<Option<String>>,
@@ -313,10 +316,12 @@ pub struct PatchAdminProductRequest {
     /// Updated URL slug (normalized).
     pub slug: Option<String>,
     /// Updated description (`null` clears).
+    #[allow(clippy::option_option)]
     #[serde(default, deserialize_with = "deserialize_double_option")]
     #[schema(value_type = Option<String>, nullable = true)]
     pub description: Option<Option<String>>,
     /// Updated category UUID (`null` clears).
+    #[allow(clippy::option_option)]
     #[serde(default, deserialize_with = "deserialize_double_option")]
     #[schema(value_type = Option<String>, nullable = true)]
     pub category_id: Option<Option<String>>,
@@ -937,6 +942,7 @@ mod admin_products_response_tests {
         (SqlxCatalogRepository::new(pool.clone()), pool)
     }
 
+    #[allow(clippy::too_many_lines)]
     #[tokio::test]
     async fn covers_auth_and_persist_errors() {
         let auth = AdminAuthConfig::from_token("secret");
@@ -1058,6 +1064,7 @@ mod admin_products_response_tests {
         pool.close().await;
     }
 
+    #[allow(clippy::too_many_lines)]
     #[tokio::test]
     async fn full_product_and_variant_crud_roundtrip() {
         let auth = AdminAuthConfig::from_token("secret");

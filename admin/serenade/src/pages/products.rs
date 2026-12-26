@@ -213,7 +213,8 @@ fn spawn_reload(
     });
 }
 
-fn spawn_start_edit(s: PageSignals, id: String) {
+fn spawn_start_edit(s: &PageSignals, id: String) {
+    let s = *s;
     let token = s.tokens.token.get();
     if token.is_empty() {
         return;
@@ -248,7 +249,8 @@ fn spawn_start_edit(s: PageSignals, id: String) {
     });
 }
 
-fn spawn_toggle_enabled(s: PageSignals, id: String, current_enabled: bool) {
+fn spawn_toggle_enabled(s: &PageSignals, id: String, current_enabled: bool) {
+    let s = *s;
     let token = s.tokens.token.get();
     if token.is_empty() {
         return;
@@ -283,7 +285,8 @@ fn spawn_toggle_enabled(s: PageSignals, id: String, current_enabled: bool) {
     });
 }
 
-fn spawn_delete_product(s: PageSignals, id: String) {
+fn spawn_delete_product(s: &PageSignals, id: String) {
+    let s = *s;
     let token = s.tokens.token.get();
     if token.is_empty() {
         return;
@@ -308,7 +311,8 @@ fn spawn_delete_product(s: PageSignals, id: String) {
     });
 }
 
-fn spawn_delete_variant(s: PageSignals, product_id: String, variant_id: String, key: String) {
+fn spawn_delete_variant(s: &PageSignals, product_id: String, variant_id: String, key: String) {
+    let s = *s;
     let token = s.tokens.token.get();
     if token.is_empty() {
         return;
@@ -329,7 +333,9 @@ fn spawn_delete_variant(s: PageSignals, product_id: String, variant_id: String, 
     });
 }
 
-fn spawn_save_product(s: PageSignals) {
+#[allow(clippy::too_many_lines)]
+fn spawn_save_product(s: &PageSignals) {
+    let s = *s;
     let token = s.tokens.token.get();
     if token.is_empty() {
         return;
@@ -485,6 +491,7 @@ fn spawn_save_product(s: PageSignals) {
     });
 }
 
+#[allow(clippy::struct_excessive_bools)]
 struct ProductsPageHost {
     products: Vec<Product>,
     categories: Vec<Category>,
@@ -601,6 +608,7 @@ impl Host for ProductsPageHost {
         }
     }
 
+    #[allow(clippy::too_many_lines)]
     fn call(&mut self, name: &str, args: &[Value]) -> Result<Value, HostError> {
         let id = args.first().and_then(Value::as_str).unwrap_or("");
         match name {
@@ -727,7 +735,7 @@ impl Host for ProductsPageHost {
                 Ok(Value::Unit)
             }
             "startEdit" => {
-                spawn_start_edit(self.state, id.to_owned());
+                spawn_start_edit(&self.state, id.to_owned());
                 Ok(Value::Unit)
             }
             "cancelEdit" => {
@@ -763,27 +771,32 @@ impl Host for ProductsPageHost {
                                 .confirm_delete_variant_key
                                 .set(Some(id.to_owned()));
                         } else if let Some(product_id) = self.editing_product_id.clone() {
-                            spawn_delete_variant(self.state, product_id, variant_id, id.to_owned());
+                            spawn_delete_variant(
+                                &self.state,
+                                product_id,
+                                variant_id,
+                                id.to_owned(),
+                            );
                         }
                     }
                 }
                 Ok(Value::Unit)
             }
             "saveProduct" => {
-                spawn_save_product(self.state);
+                spawn_save_product(&self.state);
                 Ok(Value::Unit)
             }
             "toggleEnabled" => {
                 if let Some(product) = self.products_map().get(id) {
-                    spawn_toggle_enabled(self.state, id.to_owned(), product.enabled);
+                    spawn_toggle_enabled(&self.state, id.to_owned(), product.enabled);
                 }
                 Ok(Value::Unit)
             }
             "deleteProduct" => {
-                if self.confirm_delete_id.as_deref() != Some(id) {
-                    self.state.confirm_delete_id.set(Some(id.to_owned()));
+                if self.confirm_delete_id.as_deref() == Some(id) {
+                    spawn_delete_product(&self.state, id.to_owned());
                 } else {
-                    spawn_delete_product(self.state, id.to_owned());
+                    self.state.confirm_delete_id.set(Some(id.to_owned()));
                 }
                 Ok(Value::Unit)
             }
