@@ -8,6 +8,7 @@ use rangular::host::{Host, HostError, Value};
 use crate::api::{self, ProductDetail, ProductVariant};
 use crate::cart::use_cart;
 use crate::head::HeadCtx;
+use crate::visual::{product_monogram, product_visual_class};
 
 include!(concat!(env!("OUT_DIR"), "/rangular/product_detail_view.rs"));
 
@@ -134,15 +135,54 @@ impl Host for ProductDetailHost {
             "hasProduct" => Some(Value::Bool(product.is_some())),
             "productName" => Some(Value::Str(product.map_or_default(|p| p.name.clone()))),
             "productSlug" => Some(Value::Str(product.map_or_default(|p| p.slug.clone()))),
+            "productMonogram" => Some(Value::Str(
+                product.map_or_default(|p| product_monogram(&p.name)),
+            )),
+            "productVisualClass" => Some(Value::Str(product.map_or_else(
+                || product_visual_class("rustashop"),
+                |p| product_visual_class(if p.slug.is_empty() { &p.name } else { &p.slug }),
+            ))),
+            "selectedPrice" => Some(Value::Str(
+                self.variant_map()
+                    .get(self.selected_variant.get().as_str())
+                    .map_or_default(|v| v.price.display()),
+            )),
+            "selectedStockLabel" => Some(Value::Str(
+                self.variant_map()
+                    .get(self.selected_variant.get().as_str())
+                    .map_or_default(|v| {
+                        if v.stock_quantity <= 0 {
+                            "Out of stock".to_owned()
+                        } else if v.stock_quantity <= 5 {
+                            format!("Low stock · {} left", v.stock_quantity)
+                        } else {
+                            format!("In stock · {} available", v.stock_quantity)
+                        }
+                    }),
+            )),
+            "selectedStockBadgeClass" => Some(Value::Str(
+                self.variant_map()
+                    .get(self.selected_variant.get().as_str())
+                    .map_or_else(
+                        || "rs-badge rs-badge--danger".to_owned(),
+                        |v| {
+                            if v.stock_quantity <= 0 {
+                                "rs-badge rs-badge--danger".to_owned()
+                            } else if v.stock_quantity <= 5 {
+                                "rs-badge rs-badge--warn".to_owned()
+                            } else {
+                                "rs-badge rs-badge--success".to_owned()
+                            }
+                        },
+                    ),
+            )),
             "productDescription" => Some(Value::Str(
                 product
                     .and_then(|p| p.description.clone())
                     .unwrap_or_default(),
             )),
             "notice" => Some(Value::Str(self.notice.clone().unwrap_or_default())),
-            "emptyVariants" => Some(Value::Bool(
-                product.is_some() && self.variants().is_empty(),
-            )),
+            "emptyVariants" => Some(Value::Bool(product.is_some() && self.variants().is_empty())),
             "hasVariants" => Some(Value::Bool(!self.variants().is_empty())),
             "variantIds" => Some(Value::List(
                 self.variants()
@@ -187,25 +227,40 @@ impl Host for ProductDetailHost {
         match name {
             "variantLabel" => {
                 let id = args.first().and_then(Value::as_str).unwrap_or("");
-                let label = self.variant_map().get(id).map_or_else(String::new, |variant| {
-                    let _parent = variant.parent_product_id();
-                    let title = variant.name.clone().unwrap_or_else(|| variant.sku.clone());
-                    format!(
-                        "{title} - {} (stock {})",
-                        variant.price.display(),
-                        variant.stock_quantity
-                    )
-                });
+                let label = self
+                    .variant_map()
+                    .get(id)
+                    .map_or_else(String::new, |variant| {
+                        let _parent = variant.parent_product_id();
+                        let title = variant.name.clone().unwrap_or_else(|| variant.sku.clone());
+                        format!(
+                            "{title} - {} (stock {})",
+                            variant.price.display(),
+                            variant.stock_quantity
+                        )
+                    });
                 Ok(Value::Str(label))
             }
             "setVariant" => {
-                let id = args.first().and_then(Value::as_str).unwrap_or("").to_owned();
+                let id = args
+                    .first()
+                    .and_then(Value::as_str)
+                    .unwrap_or("")
+                    .to_owned();
                 self.selected_variant.set(id);
                 Ok(Value::Unit)
             }
             "setQuantity" => {
                 let raw = args.first().and_then(Value::as_str).unwrap_or("1");
                 self.quantity.set(raw.parse::<i32>().unwrap_or(1).max(1));
+                Ok(Value::Unit)
+            }
+            "incrementQuantity" => {
+                self.quantity.set(self.quantity.get().max(1) + 1);
+                Ok(Value::Unit)
+            }
+            "decrementQuantity" => {
+                self.quantity.set((self.quantity.get() - 1).max(1));
                 Ok(Value::Unit)
             }
             "addToCart" => {

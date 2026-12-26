@@ -1,25 +1,184 @@
-// Brand tokens: black / white / orange (wordmark: rusta light, shop orange).
+// Brand tokens: rust orange accent with warm architectural neutrals (light & dark).
+// Keep pure SCSS variables + standard CSS custom properties (also concatenated by serenade host).
 
 $rs-orange: #eb4101;
 $rs-orange-dark: #c43500;
-$rs-ink: #0a0a0a;
-$rs-muted: #6b7280;
-$rs-paper: #ffffff;
-$rs-line: #e5e7eb;
+$rs-ink: #111110;
+$rs-muted: #64645e;
+$rs-paper: #f8f7f5;
+$rs-panel: #ffffff;
+$rs-line: #e5e2dc;
 
 // Bootstrap aliases (primary = brand orange).
 $rs-rust: $rs-orange;
 $rs-rust-dark: $rs-orange-dark;
 
 :root {
+  color-scheme: light;
   --rs-orange: #{$rs-orange};
   --rs-orange-dark: #{$rs-orange-dark};
+  --rs-orange-text: #{$rs-orange-dark};
+  --rs-orange-btn: #d13800;
+  --rs-orange-btn-hover: #b43000;
+  --rs-orange-soft: rgba(235, 65, 1, 0.09);
   --rs-rust: #{$rs-orange};
   --rs-rust-dark: #{$rs-orange-dark};
-  --rs-ink: #{$rs-ink};
-  --rs-muted: #{$rs-muted};
+
   --rs-paper: #{$rs-paper};
+  --rs-panel: #{$rs-panel};
+  --rs-surface-alt: #f1efec;
+  --rs-surface-elevated: #ffffff;
+  --rs-header-bg: rgba(255, 255, 255, 0.88);
+  --rs-backdrop: rgba(17, 17, 16, 0.42);
+  --rs-announce-bg: #141413;
+  --rs-announce-fg: #f4f3ef;
+  --rs-visual-glow: rgba(255, 255, 255, 0.35);
+
+  --rs-ink: #{$rs-ink};
+  --rs-ink-secondary: #43433f;
+  --rs-muted: #{$rs-muted};
   --rs-line: #{$rs-line};
-  --rs-font: "Segoe UI", system-ui, -apple-system, sans-serif;
-  --rs-display: Georgia, "Times New Roman", serif;
+  --rs-line-strong: #d1cdc5;
+
+  --rs-success: #166534;
+  --rs-success-bg: #ecfdf5;
+  --rs-success-border: #bbf7d0;
+  --rs-warn: #9a3412;
+  --rs-warn-bg: #fff7ed;
+  --rs-warn-border: #fed7aa;
+  --rs-danger: #b91c1c;
+  --rs-danger-bg: #fef2f2;
+  --rs-danger-border: #fecaca;
+  --rs-info: #1d4ed8;
+  --rs-info-bg: #eff6ff;
+  --rs-info-border: #bfdbfe;
+
+  --rs-tone-0: #f3ece4;
+  --rs-tone-1: #e9eef0;
+  --rs-tone-2: #edf0e7;
+  --rs-tone-3: #f1eaee;
+  --rs-tone-4: #ebeaf2;
+  --rs-tone-5: #f2efe5;
+  --rs-tone-ink: #5a554e;
+
+  --rs-radius-xs: 0.375rem;
+  --rs-radius-sm: 0.5rem;
+  --rs-radius-md: 0.75rem;
+  --rs-radius-lg: 1.125rem;
+  --rs-radius-pill: 999px;
+
+  --rs-shadow-xs: 0 1px 2px rgba(17, 17, 16, 0.04);
+  --rs-shadow-sm: 0 2px 10px rgba(17, 17, 16, 0.05), 0 1px 2px rgba(17, 17, 16, 0.04);
+  --rs-shadow-md: 0 12px 32px rgba(17, 17, 16, 0.09), 0 2px 6px rgba(17, 17, 16, 0.04);
+  --rs-shadow-drawer: -12px 0 40px rgba(17, 17, 16, 0.16);
+
+  --rs-container: 78rem;
+  --rs-font: "Inter", "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  --rs-display: "Inter", "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  --rs-mono: ui-monospace, "SFMono-Regular", Menlo, Monaco, Consolas, monospace;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --rs-orange-text: #ff7a47;
+    --rs-orange-btn: #d93c00;
+    --rs-orange-btn-hover: #eb4101;
+    --rs-orange-soft: rgba(255, 110, 54, 0.15);
+
+    --rs-paper: #0e0e10;
+    --rs-panel: #17171a;
+    --rs-surface-alt: #212126;
+    --rs-surface-elevated: #1c1c20;
+    --rs-header-bg: rgba(14, 14, 16, 0.86);
+    --rs-backdrop: rgba(0, 0, 0, 0.65);
+  --rs-announce-bg: #080809;
+  --rs-announce-fg: #e7e5e0;
+  --rs-visual-glow: rgba(255, 255, 255, 0.07);
+    --rs-announce-bg: #080809;
+    --rs-announce-fg: #e7e5e0;
+    --rs-visual-glow: rgba(255, 255, 255, 0.07);
+
+    --rs-ink: #f4f3ef;
+    --rs-ink-secondary: #cbc8c1;
+    --rs-muted: #9e9b94;
+    --rs-line: #2a2a30;
+    --rs-line-strong: #3d3d46;
+
+    --rs-success: #6ee7b7;
+    --rs-success-bg: #07261a;
+    --rs-success-border: #114c35;
+    --rs-warn: #fdba74;
+    --rs-warn-bg: #291608;
+    --rs-warn-border: #663010;
+    --rs-danger: #fca5a5;
+    --rs-danger-bg: #2b1010;
+    --rs-danger-border: #662020;
+    --rs-info: #93c5fd;
+    --rs-info-bg: #0d1f3a;
+    --rs-info-border: #1e4278;
+
+    --rs-tone-0: #26211c;
+    --rs-tone-1: #1b2226;
+    --rs-tone-2: #1f241c;
+    --rs-tone-3: #241d22;
+    --rs-tone-4: #1f1e28;
+    --rs-tone-5: #242119;
+    --rs-tone-ink: #c6c1b8;
+
+    --rs-shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.25);
+    --rs-shadow-sm: 0 4px 16px rgba(0, 0, 0, 0.35);
+    --rs-shadow-md: 0 16px 40px rgba(0, 0, 0, 0.5);
+    --rs-shadow-drawer: -12px 0 44px rgba(0, 0, 0, 0.65);
+  }
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --rs-orange-text: #ff7a47;
+  --rs-orange-btn: #d93c00;
+  --rs-orange-btn-hover: #eb4101;
+  --rs-orange-soft: rgba(255, 110, 54, 0.15);
+
+  --rs-paper: #0e0e10;
+  --rs-panel: #17171a;
+  --rs-surface-alt: #212126;
+  --rs-surface-elevated: #1c1c20;
+  --rs-header-bg: rgba(14, 14, 16, 0.86);
+  --rs-backdrop: rgba(0, 0, 0, 0.65);
+  --rs-announce-bg: #080809;
+  --rs-announce-fg: #e7e5e0;
+  --rs-visual-glow: rgba(255, 255, 255, 0.07);
+
+  --rs-ink: #f4f3ef;
+  --rs-ink-secondary: #cbc8c1;
+  --rs-muted: #9e9b94;
+  --rs-line: #2a2a30;
+  --rs-line-strong: #3d3d46;
+
+  --rs-success: #6ee7b7;
+  --rs-success-bg: #07261a;
+  --rs-success-border: #114c35;
+  --rs-warn: #fdba74;
+  --rs-warn-bg: #291608;
+  --rs-warn-border: #663010;
+  --rs-danger: #fca5a5;
+  --rs-danger-bg: #2b1010;
+  --rs-danger-border: #662020;
+  --rs-info: #93c5fd;
+  --rs-info-bg: #0d1f3a;
+  --rs-info-border: #1e4278;
+
+  --rs-tone-0: #26211c;
+  --rs-tone-1: #1b2226;
+  --rs-tone-2: #1f241c;
+  --rs-tone-3: #241d22;
+  --rs-tone-4: #1f1e28;
+  --rs-tone-5: #242119;
+  --rs-tone-ink: #c6c1b8;
+
+  --rs-shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.25);
+  --rs-shadow-sm: 0 4px 16px rgba(0, 0, 0, 0.35);
+  --rs-shadow-md: 0 16px 40px rgba(0, 0, 0, 0.5);
+  --rs-shadow-drawer: -12px 0 44px rgba(0, 0, 0, 0.65);
 }

@@ -11,6 +11,7 @@ use crate::cart::{CartCtx, use_cart};
 use crate::checkout::{new_idempotency_key, validate_checkout_email};
 use crate::head::HeadCtx;
 use crate::order::{OrderCtx, use_order};
+use crate::visual::{product_monogram, product_visual_class};
 
 include!(concat!(env!("OUT_DIR"), "/rangular/cart_page_view.rs"));
 
@@ -84,7 +85,10 @@ impl CartPageHost {
         Value::Str(self.lines_map().get(id).map_or_default(|line| field(line)))
     }
 
-    fn spawn_line_mut(&self, op: impl std::future::Future<Output = Result<Cart, String>> + 'static) {
+    fn spawn_line_mut(
+        &self,
+        op: impl std::future::Future<Output = Result<Cart, String>> + 'static,
+    ) {
         let page_error = self.page_error;
         leptos::task::spawn_local(async move {
             if let Err(err) = op.await {
@@ -143,6 +147,42 @@ impl Host for CartPageHost {
             "lineUnit" => {
                 let id = args.first().and_then(Value::as_str).unwrap_or("");
                 Ok(self.line_str(id, |line| line.unit_price.display()))
+            }
+            "lineMonogram" => {
+                let id = args.first().and_then(Value::as_str).unwrap_or("");
+                Ok(self.line_str(id, |line| product_monogram(&line.product_name)))
+            }
+            "lineVisualClass" => {
+                let id = args.first().and_then(Value::as_str).unwrap_or("");
+                Ok(self.line_str(id, |line| product_visual_class(&line.product_name)))
+            }
+            "incrementLine" => {
+                let id = args
+                    .first()
+                    .and_then(Value::as_str)
+                    .unwrap_or("")
+                    .to_owned();
+                let next = self
+                    .lines_map()
+                    .get(id.as_str())
+                    .map_or(2, |line| line.quantity + 1);
+                let cart_ctx = self.cart_ctx;
+                self.spawn_line_mut(async move { cart_ctx.update_line(&id, next).await });
+                Ok(Value::Unit)
+            }
+            "decrementLine" => {
+                let id = args
+                    .first()
+                    .and_then(Value::as_str)
+                    .unwrap_or("")
+                    .to_owned();
+                let next = self
+                    .lines_map()
+                    .get(id.as_str())
+                    .map_or(1, |line| (line.quantity - 1).max(1));
+                let cart_ctx = self.cart_ctx;
+                self.spawn_line_mut(async move { cart_ctx.update_line(&id, next).await });
+                Ok(Value::Unit)
             }
             "lineTotal" => {
                 let id = args.first().and_then(Value::as_str).unwrap_or("");

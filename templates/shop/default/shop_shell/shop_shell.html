@@ -1,28 +1,348 @@
 <div class="shell">
-  <header class="shell__bar border-bottom">
-    <div class="container shell__inner">
-      <a routerLink="/" class="shell__brand text-decoration-none">
-        <img class="shell__mark" src="brand/seal-crab-64.png" width="32" height="32" alt="" />
-        <span class="shell__name">{{ brand() }}</span>
+  <a class="skip-link" href="#main-content">Skip to content</a>
+
+  <div class="shell__announce" role="region" aria-label="Store announcement">
+    <div class="rs-container shell__announce-inner">
+      <span>Cross-border European storefront · Multi-language ready</span>
+      <span class="shell__announce-meta">Currency: <strong>EUR</strong></span>
+    </div>
+  </div>
+
+  <header class="shell__bar">
+    <div class="rs-container shell__inner">
+      <a routerLink="/" class="shell__brand" data-brand-slot="logo" aria-label="rustashop home">
+        <img
+          class="shell__mark"
+          src="brand/seal-crab-64.png"
+          width="34"
+          height="34"
+          alt=""
+        />
+        <span class="shell__name">
+          <span>{{ brandPrefix() }}</span><span class="shell__name-accent">{{ brandSuffix() }}</span>
+        </span>
       </a>
-      <nav class="shell__nav" aria-label="Shop">
-        <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }"
-          >Catalog</a
+
+      <nav class="shell__nav" aria-label="Primary navigation">
+        <a
+          routerLink="/"
+          routerLinkActive="active"
+          [routerLinkActiveOptions]="{ exact: true }"
         >
-        <a routerLink="/discover" routerLinkActive="active">Discover</a>
-        <a routerLink="/cart" routerLinkActive="active">
-          Cart
-          @if (lineCount() > 0) {
-            <span class="badge text-bg-primary ms-1">{{ lineCount() }}</span>
-          }
+          Catalog
         </a>
+        <a routerLink="/discover" routerLinkActive="active">Discover</a>
       </nav>
+
+      <form class="shell__search" role="search" (submit)="submitSearch($event)">
+        <label class="visually-hidden" for="rs-header-search">Search products</label>
+        <svg
+          class="shell__search-icon"
+          width="16"
+          height="16"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <circle cx="11" cy="11" r="8"></circle>
+          <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+        </svg>
+        <input
+          id="rs-header-search"
+          type="search"
+          class="shell__search-input"
+          placeholder="Search products…"
+          autocomplete="off"
+          [value]="searchQuery()"
+          (input)="onSearchInput($event)"
+        />
+        @if (searchQuery()) {
+          <button
+            type="button"
+            class="shell__search-clear"
+            aria-label="Clear search"
+            (click)="clearSearch()"
+          >
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+              <line x1="18" y1="6" x2="6" y2="18"></line>
+              <line x1="6" y1="6" x2="18" y2="18"></line>
+            </svg>
+          </button>
+        }
+      </form>
+
+      <div class="shell__actions">
+        <span
+          class="shell__locale"
+          data-slot="language-switcher"
+          title="Multi-language selector slot"
+          aria-label="Store language: English"
+        >
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="10"></circle>
+            <line x1="2" y1="12" x2="22" y2="12"></line>
+            <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path>
+          </svg>
+          <span>EN</span>
+        </span>
+
+        <button
+          type="button"
+          class="rs-icon-btn"
+          [attr.aria-label]="themeToggleLabel()"
+          [attr.title]="themeToggleLabel()"
+          (click)="toggleTheme()"
+        >
+          @if (isDark()) {
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="5"></circle>
+              <line x1="12" y1="1" x2="12" y2="3"></line>
+              <line x1="12" y1="21" x2="12" y2="23"></line>
+              <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+              <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+              <line x1="1" y1="12" x2="3" y2="12"></line>
+              <line x1="21" y1="12" x2="23" y2="12"></line>
+              <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+              <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+            </svg>
+          } @else {
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+            </svg>
+          }
+        </button>
+
+        <button
+          type="button"
+          class="shell__cart-btn"
+          [attr.aria-label]="cartButtonLabel()"
+          [attr.aria-expanded]="drawerOpen()"
+          aria-controls="rs-cart-drawer"
+          (click)="openCartDrawer()"
+        >
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"></path>
+            <line x1="3" y1="6" x2="21" y2="6"></line>
+            <path d="M16 10a4 4 0 0 1-8 0"></path>
+          </svg>
+          <span class="shell__cart-label">Cart</span>
+          @if (lineCount() > 0) {
+            <span class="shell__badge" aria-live="polite">{{ lineCount() }}</span>
+          }
+        </button>
+      </div>
     </div>
   </header>
-  <main class="shell__main container py-4">
+
+  <main id="main-content" class="shell__main" tabindex="-1">
     <router-outlet />
   </main>
-  <footer class="shell__foot border-top py-3">
-    <div class="container text-muted small">Commerce API shop (Angular)</div>
+
+  <footer class="shell__foot">
+    <div class="rs-container shell__foot-grid">
+      <div class="shell__foot-brand">
+        <a routerLink="/" class="shell__brand" aria-label="rustashop home">
+          <img class="shell__mark" src="brand/seal-crab-64.png" width="30" height="30" alt="" />
+          <span class="shell__name">
+            <span>{{ brandPrefix() }}</span><span class="shell__name-accent">{{ brandSuffix() }}</span>
+          </span>
+        </a>
+        <p class="shell__foot-tagline">Modern commerce. Rust powered.</p>
+        <p class="shell__foot-note" data-slot="merchant-bio">
+          Default storefront theme built for fast, multilingual European retail.
+        </p>
+      </div>
+
+      <div>
+        <h2 class="shell__foot-heading">Shop</h2>
+        <ul class="shell__foot-list">
+          <li><a routerLink="/">Catalog</a></li>
+          <li><a routerLink="/discover">Discover</a></li>
+          <li><a routerLink="/cart">Cart</a></li>
+        </ul>
+      </div>
+
+      <div data-slot="legal-links">
+        <h2 class="shell__foot-heading">Legal</h2>
+        <ul class="shell__foot-list shell__foot-list--slots">
+          <li><a href="#legal-terms" (click)="preventSlot($event)">Terms of sale</a></li>
+          <li><a href="#legal-privacy" (click)="preventSlot($event)">Privacy policy</a></li>
+          <li><a href="#legal-notice" (click)="preventSlot($event)">Legal notice</a></li>
+          <li><a href="#legal-returns" (click)="preventSlot($event)">Return policy</a></li>
+          <li><a href="#legal-shipping" (click)="preventSlot($event)">Shipping info</a></li>
+        </ul>
+      </div>
+
+      <div data-slot="merchant-contact">
+        <h2 class="shell__foot-heading">Store info</h2>
+        <ul class="shell__foot-list shell__foot-list--meta">
+          <li>Region: European Union (slot)</li>
+          <li>Currency: EUR</li>
+          <li>Language: English (i18n slot)</li>
+          <li>Contact: Merchant email slot</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="shell__foot-bottom">
+      <div class="rs-container shell__foot-bottom-inner">
+        <span>© 2026 {{ brand() }} · All rights reserved</span>
+        <span>Powered by rustashop &amp; Serenade</span>
+      </div>
+    </div>
   </footer>
+
+  @if (drawerOpen()) {
+    <button
+      type="button"
+      class="drawer-backdrop"
+      aria-label="Close cart drawer"
+      (click)="closeCartDrawer()"
+    ></button>
+    <aside
+      id="rs-cart-drawer"
+      class="drawer"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="drawer-heading"
+      (keydown.escape)="closeCartDrawer()"
+    >
+      <div class="drawer__head">
+        <div class="drawer__title-row">
+          <h2 id="drawer-heading" class="drawer__title">Your cart</h2>
+          @if (lineCount() > 0) {
+            <span class="rs-badge rs-badge--accent tabular-nums">{{ lineCount() }}</span>
+          }
+        </div>
+        <button
+          type="button"
+          class="rs-icon-btn"
+          aria-label="Close cart drawer"
+          (click)="closeCartDrawer()"
+        >
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+
+      <div class="drawer__body">
+        @if (drawerError()) {
+          <div class="rs-alert rs-alert--error" role="alert">
+            <span>{{ drawerError() }}</span>
+          </div>
+        }
+
+        @if (drawerLoading()) {
+          <div class="drawer__skeleton">
+            <div class="rs-skel" style="height: 4.5rem"></div>
+            <div class="rs-skel" style="height: 4.5rem"></div>
+          </div>
+        } @else if (drawerEmpty()) {
+          <div class="drawer__empty">
+            <div class="rs-empty__icon" aria-hidden="true">
+              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"></path>
+                <line x1="3" y1="6" x2="21" y2="6"></line>
+                <path d="M16 10a4 4 0 0 1-8 0"></path>
+              </svg>
+            </div>
+            <p class="drawer__empty-title">Your cart is empty</p>
+            <p class="drawer__empty-copy">
+              Discover our catalog and add items to get started.
+            </p>
+            <a routerLink="/" class="rs-btn rs-btn--primary rs-btn--sm" (click)="closeCartDrawer()">
+              Browse catalog
+            </a>
+          </div>
+        } @else {
+          <ul class="drawer__lines">
+            @for (line of drawerLines(); track line.id) {
+              <li class="drawer__line">
+                <div [class]="lineVisualClass(line.product_name)" aria-hidden="true">
+                  <span class="drawer__glyph">{{ lineMonogram(line.product_name) }}</span>
+                </div>
+                <div class="drawer__line-main">
+                  <div class="drawer__line-top">
+                    <span class="drawer__line-name">{{ line.product_name }}</span>
+                    <span class="drawer__line-total tabular-nums">{{ formatMoney(line.line_total.amount_minor, line.line_total.currency) }}</span>
+                  </div>
+                  <div class="drawer__line-sku rs-mono">{{ line.variant_sku }}</div>
+                  <div class="drawer__line-controls">
+                    <div class="rs-qty rs-qty--sm">
+                      <button
+                        type="button"
+                        class="rs-qty__btn"
+                        aria-label="Decrease quantity"
+                        [disabled]="drawerBusy() || line.quantity <= 1"
+                        (click)="changeDrawerQty(line.id, line.quantity - 1)"
+                      >
+                        −
+                      </button>
+                      <input
+                        type="number"
+                        min="1"
+                        class="rs-qty__input"
+                        aria-label="Quantity"
+                        [value]="line.quantity"
+                        [disabled]="drawerBusy()"
+                        (change)="onDrawerQtyInput(line.id, $event)"
+                      />
+                      <button
+                        type="button"
+                        class="rs-qty__btn"
+                        aria-label="Increase quantity"
+                        [disabled]="drawerBusy()"
+                        (click)="changeDrawerQty(line.id, line.quantity + 1)"
+                      >
+                        +
+                      </button>
+                    </div>
+                    <button
+                      type="button"
+                      class="rs-btn rs-btn--danger-ghost"
+                      [disabled]="drawerBusy()"
+                      (click)="removeDrawerLine(line.id)"
+                    >
+                      Remove
+                    </button>
+                  </div>
+                </div>
+              </li>
+            }
+          </ul>
+        }
+      </div>
+
+      @if (!drawerEmpty()) {
+        <div class="drawer__foot">
+          <div class="drawer__subtotal">
+            <span>Subtotal</span>
+            <strong class="tabular-nums">{{ drawerTotal() }}</strong>
+          </div>
+          <p class="drawer__note">Shipping and payment options are configured in checkout.</p>
+          <button
+            type="button"
+            class="rs-btn rs-btn--primary rs-btn--lg rs-btn--block"
+            [disabled]="drawerBusy() || drawerCheckingOut()"
+            (click)="drawerCheckout()"
+          >
+            {{ drawerCheckingOut() ? 'Placing order…' : 'Checkout' }}
+          </button>
+          <a
+            routerLink="/cart"
+            class="rs-btn rs-btn--secondary rs-btn--block"
+            (click)="closeCartDrawer()"
+          >
+            View full cart
+          </a>
+        </div>
+      }
+    </aside>
+  }
 </div>

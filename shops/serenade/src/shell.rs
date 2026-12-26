@@ -5,7 +5,7 @@ use wasm_bindgen::JsCast;
 use crate::api::{API_BASE_STORAGE_KEY, api_base, save_api_base};
 use crate::cart::use_cart;
 
-/// Leptos shop chrome (nav + cart badge). Markup/SCSS for Angular `shop_shell` live in `templates/shop/default`.
+/// Leptos shop chrome (nav + cart badge + footer).
 #[component]
 pub fn ShopShell(children: Children) -> impl IntoView {
     let cart = use_cart();
@@ -26,10 +26,14 @@ pub fn ShopShell(children: Children) -> impl IntoView {
 
     view! {
         <div class="shell">
+            <a class="skip-link" href="#main-content">"Skip to content"</a>
             <header class="shell__bar">
                 <div class="shell__inner">
                     <A href="/" attr:class="shell__brand" exact=true>
-                        <span class="shell__name">"rustashop"</span>
+                        <span class="shell__name">
+                            <span>"rusta"</span>
+                            <span class="shell__brand-accent">"shop"</span>
+                        </span>
                     </A>
                     <nav class="shell__nav" aria-label="Shop">
                         <A href="/" exact=true attr:class="">
@@ -43,7 +47,7 @@ pub fn ShopShell(children: Children) -> impl IntoView {
                             {move || {
                                 let count = cart.line_count();
                                 (count > 0).then(|| view! {
-                                    <span class="shell__badge">" " {count}</span>
+                                    <span class="shell__badge">{count}</span>
                                 })
                             }}
                         </A>
@@ -70,9 +74,12 @@ pub fn ShopShell(children: Children) -> impl IntoView {
                     </div>
                 </div>
             </header>
-            <main class="shell__main">
+            <main id="main-content" class="shell__main">
                 {children()}
             </main>
+            <footer style="border-top:1px solid var(--rs-line);padding:1.5rem 1.25rem;color:var(--rs-muted);font-size:0.82rem;text-align:center;">
+                "rustashop · Modern commerce. Rust powered."
+            </footer>
         </div>
     }
 }

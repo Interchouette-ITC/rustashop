@@ -19,6 +19,7 @@ export class CartStore {
   private readonly cartSignal = signal<CartResponse | null>(null);
   private readonly busySignal = signal(false);
   private readonly errorSignal = signal<string | null>(null);
+  private readonly drawerOpenSignal = signal(false);
 
   private socket: WebSocket | null = null;
   private socketCartId: string | null = null;
@@ -26,6 +27,7 @@ export class CartStore {
   readonly cart = this.cartSignal.asReadonly();
   readonly busy = this.busySignal.asReadonly();
   readonly error = this.errorSignal.asReadonly();
+  readonly drawerOpen = this.drawerOpenSignal.asReadonly();
   readonly lineCount = computed(() => {
     const cart = this.cartSignal();
     if (!cart) {
@@ -128,6 +130,14 @@ export class CartStore {
     }
   }
 
+  openDrawer(): void {
+    this.drawerOpenSignal.set(true);
+  }
+
+  closeDrawer(): void {
+    this.drawerOpenSignal.set(false);
+  }
+
   /** Clears the local cart session after a successful checkout. */
   clearSession(): void {
     clearCartId();
@@ -166,8 +176,7 @@ export class CartStore {
     if (
       this.socketCartId === cart.id &&
       this.socket &&
-      (this.socket.readyState === WebSocket.CONNECTING ||
-        this.socket.readyState === WebSocket.OPEN)
+      (this.socket.readyState === WebSocket.CONNECTING || this.socket.readyState === WebSocket.OPEN)
     ) {
       return;
     }

@@ -2,7 +2,7 @@ import { Component, OnInit, inject, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 
 import { CartStore, CatalogStore, formatApiError } from '@rustashop/shop-core';
-import { MoneyPipe } from '@rustashop/shop-shared';
+import { MoneyPipe, productMonogram, productVisualClass } from '@rustashop/shop-shared';
 import {
   template as productDetailTpl,
   styles as productDetailStyles,
@@ -56,6 +56,14 @@ export class ProductDetailPage implements OnInit {
     return this.catalog.product()?.description ?? '';
   }
 
+  protected get productMonogram(): string {
+    return productMonogram(this.productName);
+  }
+
+  protected get productVisualClass(): string {
+    return productVisualClass(this.productSlug || this.productName);
+  }
+
   protected get notice(): string {
     return this.noticeText();
   }
@@ -77,6 +85,39 @@ export class ProductDetailPage implements OnInit {
     return this.selectedId();
   }
 
+  protected get selectedPrice(): string {
+    const variant = this.activeVariant();
+    if (!variant) {
+      return '';
+    }
+    return this.money.transform(variant.price.amount_minor, variant.price.currency);
+  }
+
+  protected get selectedStockLabel(): string {
+    const variant = this.activeVariant();
+    if (!variant) {
+      return '';
+    }
+    if (variant.stock_quantity <= 0) {
+      return 'Out of stock';
+    }
+    if (variant.stock_quantity <= 5) {
+      return `Low stock · ${variant.stock_quantity} left`;
+    }
+    return `In stock · ${variant.stock_quantity} available`;
+  }
+
+  protected get selectedStockBadgeClass(): string {
+    const variant = this.activeVariant();
+    if (!variant || variant.stock_quantity <= 0) {
+      return 'rs-badge rs-badge--danger';
+    }
+    if (variant.stock_quantity <= 5) {
+      return 'rs-badge rs-badge--warn';
+    }
+    return 'rs-badge rs-badge--success';
+  }
+
   protected get quantity(): string {
     return this.qty();
   }
@@ -86,11 +127,16 @@ export class ProductDetailPage implements OnInit {
   }
 
   protected get addDisabled(): boolean {
-    return this.isAdding() || !this.selectedId();
+    const variant = this.activeVariant();
+    return this.isAdding() || !variant || variant.stock_quantity <= 0;
   }
 
   protected get addLabel(): string {
-    return this.isAdding() ? 'Adding...' : 'Add to cart';
+    const variant = this.activeVariant();
+    if (variant && variant.stock_quantity <= 0) {
+      return 'Out of stock';
+    }
+    return this.isAdding() ? 'Adding…' : 'Add to cart';
   }
 
   ngOnInit(): void {
@@ -131,6 +177,16 @@ export class ProductDetailPage implements OnInit {
     this.qty.set(String(Number.isFinite(parsed) && parsed > 0 ? parsed : 1));
   }
 
+  protected incrementQuantity(): void {
+    const current = Number.parseInt(this.qty(), 10) || 1;
+    this.qty.set(String(current + 1));
+  }
+
+  protected decrementQuantity(): void {
+    const current = Number.parseInt(this.qty(), 10) || 1;
+    this.qty.set(String(Math.max(1, current - 1)));
+  }
+
   protected async addToCart(): Promise<void> {
     const variantId = this.selectedId();
     if (!variantId) {
@@ -142,10 +198,16 @@ export class ProductDetailPage implements OnInit {
     try {
       await this.cartStore.addLine(variantId, Number.parseInt(this.qty(), 10) || 1);
       this.noticeText.set('Added to cart.');
+      this.cartStore.openDrawer();
     } catch (err) {
       this.errorText.set(formatApiError(err));
     } finally {
       this.isAdding.set(false);
     }
+  }
+
+  private activeVariant() {
+    const id = this.selectedId();
+    return this.catalog.product()?.variants?.find((item) => item.id === id) ?? null;
   }
 }

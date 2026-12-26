@@ -4,8 +4,11 @@ import { firstValueFrom } from 'rxjs';
 import { CatalogApi, type ProductDetailResponse, type ProductResponse } from '../../api';
 import { formatApiError } from '../http/api-error';
 
+export type CatalogSortOrder = 'featured' | 'name-asc' | 'name-desc';
+
 /**
- * Catalog session state (list + last detail). Pages bind signals; HTTP stays in `CatalogApi`.
+ * Catalog session state (list + last detail + client-side search/sort).
+ * Pages bind signals; HTTP stays in `CatalogApi`.
  */
 @Injectable({ providedIn: 'root' })
 export class CatalogStore {
@@ -16,13 +19,46 @@ export class CatalogStore {
   private readonly loadingListSignal = signal(false);
   private readonly loadingDetailSignal = signal(false);
   private readonly errorSignal = signal<string | null>(null);
+  private readonly searchQuerySignal = signal('');
+  private readonly sortOrderSignal = signal<CatalogSortOrder>('featured');
 
   readonly products = this.productsSignal.asReadonly();
   readonly product = this.productSignal.asReadonly();
   readonly loadingList = this.loadingListSignal.asReadonly();
   readonly loadingDetail = this.loadingDetailSignal.asReadonly();
   readonly error = this.errorSignal.asReadonly();
+  readonly searchQuery = this.searchQuerySignal.asReadonly();
+  readonly sortOrder = this.sortOrderSignal.asReadonly();
   readonly hasProducts = computed(() => this.productsSignal().length > 0);
+
+  readonly filteredProducts = computed(() => {
+    const query = this.searchQuerySignal().trim().toLowerCase();
+    const order = this.sortOrderSignal();
+    let list = this.productsSignal();
+
+    if (query) {
+      list = list.filter((product) => {
+        const hay = `${product.name} ${product.slug} ${product.description ?? ''}`.toLowerCase();
+        return hay.includes(query);
+      });
+    }
+
+    if (order === 'name-asc') {
+      return [...list].sort((a, b) => a.name.localeCompare(b.name));
+    }
+    if (order === 'name-desc') {
+      return [...list].sort((a, b) => b.name.localeCompare(a.name));
+    }
+    return list;
+  });
+
+  setSearchQuery(query: string): void {
+    this.searchQuerySignal.set(query);
+  }
+
+  setSortOrder(order: CatalogSortOrder): void {
+    this.sortOrderSignal.set(order);
+  }
 
   /** Loads the product list into `products`. */
   async loadProducts(): Promise<void> {

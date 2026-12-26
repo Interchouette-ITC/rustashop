@@ -18,6 +18,7 @@ mod head;
 mod order;
 mod pages;
 mod shell;
+mod visual;
 
 fn main() {
     console_error_panic_hook::set_once();

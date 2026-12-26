@@ -1,1 +1,128 @@
-/* Discover page uses shared shop catalog chrome. */
+.discover {
+  display: grid;
+  gap: 1.5rem;
+}
+
+.discover__header {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+
+.discover__title {
+  margin: 0;
+  font-size: clamp(1.75rem, 3vw, 2.2rem);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  color: var(--rs-ink);
+}
+
+.discover__subtitle {
+  margin: 0;
+  color: var(--rs-muted);
+  max-width: 40rem;
+}
+
+.discover__card {
+  padding: 1.35rem 1.5rem;
+  display: grid;
+  gap: 1rem;
+}
+
+.discover__card-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem 1rem;
+}
+
+.discover__card-title {
+  margin: 0;
+  font-size: 1.1rem;
+  font-weight: 800;
+}
+
+.discover__card-copy {
+  margin: 0.15rem 0 0;
+  font-size: 0.875rem;
+  color: var(--rs-muted);
+}
+
+.discover__hits {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+  gap: 0.65rem;
+}
+
+.discover__hit {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0.65rem 0.9rem;
+  border-radius: var(--rs-radius-sm);
+  border: 1px solid var(--rs-line);
+  background: var(--rs-surface-alt);
+  color: var(--rs-ink);
+  font-weight: 600;
+  font-size: 0.9rem;
+  text-decoration: none;
+}
+
+.discover__hit:hover {
+  border-color: var(--rs-orange);
+  color: var(--rs-orange-text);
+  text-decoration: none;
+}
+
+.discover__empty {
+  margin: 0;
+  color: var(--rs-muted);
+  font-size: 0.9rem;
+}
+
+.discover__table-wrap {
+  overflow-x: auto;
+}
+
+.discover__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.88rem;
+}
+
+.discover__table th {
+  text-align: left;
+  padding: 0.65rem 0.75rem;
+  border-bottom: 1px solid var(--rs-line-strong);
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--rs-muted);
+}
+
+.discover__table td {
+  padding: 0.75rem;
+  border-bottom: 1px solid var(--rs-line);
+  vertical-align: top;
+}
+
+.discover__table tr:last-child td {
+  border-bottom: 0;
+}
+
+.discover__tool-name {
+  font-weight: 700;
+  color: var(--rs-ink);
+}
+
+.discover__tool-sum {
+  margin-top: 0.2rem;
+  font-size: 0.82rem;
+  color: var(--rs-muted);
+}
