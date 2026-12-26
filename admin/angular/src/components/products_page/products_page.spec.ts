@@ -137,6 +137,42 @@ describe('AdminProductsApi CRUD', () => {
     await delVarPromise;
   });
 
+  it('creates, patches, and deletes categories with bearer auth', async () => {
+    const created = {
+      id: 'c1',
+      parent_id: null,
+      slug: 'mugs',
+      name: 'Mugs',
+    };
+
+    const createPromise = api.createCategory('tok', { name: 'Mugs', slug: 'mugs' });
+    const createReq = http.expectOne(
+      (r) => r.url.endsWith('/v1/admin/categories') && r.method === 'POST',
+    );
+    expect(createReq.request.headers.get('Authorization')).toBe('Bearer tok');
+    expect(createReq.request.body).toEqual({ name: 'Mugs', slug: 'mugs' });
+    createReq.flush(created);
+    expect(await createPromise).toEqual(created);
+
+    const patchPromise = api.patchCategory('tok', 'c1', { name: 'Cups', parent_id: 'c0' });
+    const patchReq = http.expectOne(
+      (r) => r.url.endsWith('/v1/admin/categories/c1') && r.method === 'PATCH',
+    );
+    expect(patchReq.request.headers.get('Authorization')).toBe('Bearer tok');
+    expect(patchReq.request.body).toEqual({ name: 'Cups', parent_id: 'c0' });
+    patchReq.flush({ ...created, parent_id: 'c0', name: 'Cups' });
+    expect((await patchPromise).name).toBe('Cups');
+    expect((await patchPromise).parent_id).toBe('c0');
+
+    const delPromise = api.deleteCategory('tok', 'c1');
+    const delReq = http.expectOne(
+      (r) => r.url.endsWith('/v1/admin/categories/c1') && r.method === 'DELETE',
+    );
+    expect(delReq.request.headers.get('Authorization')).toBe('Bearer tok');
+    delReq.flush(null, { status: 204, statusText: 'No Content' });
+    await delPromise;
+  });
+
   it('surfaces backend error messages on 409 and 422', () => {
     expect(
       formatApiError(new HttpErrorResponse({ status: 409, error: { error: 'duplicate SKU' } })),
