@@ -81,10 +81,9 @@ impl Host for ProductListHost {
                 !self.loading && self.error.is_none() && self.products.is_empty(),
             )),
             "hasProducts" => Some(Value::Bool(!self.products.is_empty())),
-            "hasSearch" => Some(Value::Bool(false)),
+            "hasSearch" | "emptySearch" => Some(Value::Bool(false)),
             "searchQuery" => Some(Value::Str(String::new())),
             "sortOrder" => Some(Value::Str("featured".to_owned())),
-            "emptySearch" => Some(Value::Bool(false)),
             "productCountLabel" => Some(Value::Str(if self.products.len() == 1 {
                 "1 product".to_owned()
             } else {
