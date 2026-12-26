@@ -2642,9 +2642,7 @@ mod tests {
         use rustashop_persist_sqlx::{SqlxCatalogRepository, migrate, seed_catalog};
         use sqlx::postgres::PgPoolOptions;
 
-        let Ok(url) = std::env::var("DATABASE_URL") else {
-            return;
-        };
+        let url = std::env::var("DATABASE_URL").expect("DATABASE_URL");
         let pool = PgPoolOptions::new()
             .max_connections(1)
             .connect(&url)
