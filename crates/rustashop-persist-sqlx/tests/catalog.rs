@@ -192,3 +192,167 @@ async fn list_variants_rejects_corrupt_currency() {
     ));
     unlock(&pool).await;
 }
+
+#[tokio::test]
+async fn sqlx_catalog_crud_and_order_snapshot_safety() {
+    use rustashop_domain::{
+        Currency, NewProduct, NewProductVariant, UpdateProduct, UpdateProductVariant,
+        UpsertProductVariant,
+    };
+    use serenade_contracts::PersistenceError;
+
+    let Some((pool, repo)) = exclusive_catalog().await else {
+        return;
+    };
+
+    let categories = repo
+        .list_all_categories(PageRequest::first(10))
+        .await
+        .expect("list categories");
+    assert_eq!(categories.len(), 2);
+
+    // Create product with one variant.
+    let new_product = NewProduct::try_new(
+        Some(APPAREL),
+        None,
+        "Plush Owl",
+        Some("Soft owl"),
+        false,
+        vec![NewProductVariant::try_new("OWL-S", Some("Small"), 1990, "EUR", 10).unwrap()],
+    )
+    .unwrap();
+    let (created, variants) = repo.create_product(&new_product).await.expect("create");
+    assert_eq!(created.slug, "plush-owl");
+    assert!(!created.enabled);
+    assert_eq!(variants.len(), 1);
+
+    // Duplicate slug rejected with Conflict.
+    assert!(matches!(
+        repo.create_product(&new_product).await,
+        Err(PersistenceError::Conflict {
+            constraint: "product_slug"
+        })
+    ));
+
+    // Create variant; duplicate SKU rejected.
+    let second = repo
+        .create_variant(
+            &created.id,
+            &NewProductVariant::try_new("OWL-L", Some("Large"), 2990, "EUR", 4).unwrap(),
+        )
+        .await
+        .expect("create variant");
+    assert!(matches!(
+        repo.create_variant(
+            &created.id,
+            &NewProductVariant::try_new("OWL-L", None, 100, "EUR", 1).unwrap(),
+        )
+        .await,
+        Err(PersistenceError::Conflict {
+            constraint: "product_variant_sku"
+        })
+    ));
+
+    // Update product metadata + inline variant upsert + clear category.
+    let (updated, updated_vars) = repo
+        .update_product(
+            &created.id,
+            &UpdateProduct {
+                category_id: Some(None),
+                name: Some("Plush Owl Deluxe".to_owned()),
+                enabled: Some(true),
+                variants: Some(vec![
+                    UpsertProductVariant::Update {
+                        id: variants[0].id.clone(),
+                        patch: UpdateProductVariant {
+                            price_minor: Some(2190),
+                            stock_quantity: Some(7),
+                            ..UpdateProductVariant::default()
+                        },
+                    },
+                    UpsertProductVariant::Create(
+                        NewProductVariant::try_new("OWL-XL", None, 3990, "EUR", 2).unwrap(),
+                    ),
+                ]),
+                ..UpdateProduct::default()
+            },
+        )
+        .await
+        .expect("update");
+    assert_eq!(updated.category_id, None);
+    assert_eq!(updated.name, "Plush Owl Deluxe");
+    assert!(updated.enabled);
+    assert_eq!(updated_vars.len(), 3);
+
+    // Update single variant currency + price.
+    let patched_var = repo
+        .update_variant(
+            &created.id,
+            &second.id,
+            &UpdateProductVariant {
+                price_minor: Some(3200),
+                currency: Some(Currency::new("USD").unwrap()),
+                ..UpdateProductVariant::default()
+            },
+        )
+        .await
+        .expect("update variant");
+    assert_eq!(patched_var.price.amount_minor, 3200);
+    assert_eq!(patched_var.price.currency.as_str(), "USD");
+
+    // Put first variant in an open cart -> delete must fail with Conflict.
+    let mut cart = repo
+        .create_cart(&Currency::new("EUR").unwrap())
+        .await
+        .expect("cart");
+    let line = rustashop_domain::CartLine::from_variant(
+        "44444444-4444-4444-4444-444444444441".to_owned(),
+        cart.id.clone(),
+        &updated_vars[0],
+        updated.name.clone(),
+        1,
+    )
+    .expect("line");
+    cart.upsert_line(line).expect("add line");
+    repo.save_cart(&cart).await.expect("save cart");
+    assert!(matches!(
+        repo.delete_variant(&created.id, &updated_vars[0].id).await,
+        Err(PersistenceError::Conflict {
+            constraint: "cart_line_variant_in_use"
+        })
+    ));
+    assert!(matches!(
+        repo.delete_product(&created.id).await,
+        Err(PersistenceError::Conflict {
+            constraint: "cart_line_variant_in_use"
+        })
+    ));
+
+    // Checkout cart -> order snapshots product_name & SKU.
+    let order = repo
+        .checkout_cart(&cart.id, Some("idem-del"))
+        .await
+        .expect("order");
+    assert_eq!(order.lines.len(), 1);
+    let order_line_id = order.lines[0].id.clone();
+
+    // Now delete product succeeds and order_line snapshot remains intact with variant_id = NULL.
+    repo.delete_product(&created.id)
+        .await
+        .expect("delete product");
+    let (snap_name, snap_sku, snap_price, snap_vid): (String, String, i64, Option<String>) =
+        sqlx::query_as(
+            "SELECT product_name, variant_sku, unit_price_minor, variant_id::text
+             FROM order_line WHERE id = $1::uuid",
+        )
+        .bind(&order_line_id)
+        .fetch_one(&pool)
+        .await
+        .expect("order line snapshot");
+    assert_eq!(snap_name, "Plush Owl Deluxe");
+    assert_eq!(snap_sku, "OWL-L");
+    assert_eq!(snap_price, 2990);
+    assert_eq!(snap_vid, None);
+
+    unlock(&pool).await;
+}

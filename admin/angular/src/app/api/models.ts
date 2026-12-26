@@ -17,9 +17,31 @@ export interface OrderDto {
 }
 
 /** Admin order list body. */
-
 export interface OrderListDto {
   items: OrderDto[];
+}
+
+/** Category JSON from admin list. */
+export interface CategoryDto {
+  id: string;
+  parent_id: string | null;
+  slug: string;
+  name: string;
+}
+
+/** Admin category list body. */
+export interface CategoryListDto {
+  items: CategoryDto[];
+}
+
+/** Variant JSON nested under product detail. */
+export interface ProductVariantDto {
+  id: string;
+  product_id: string;
+  sku: string;
+  name: string | null;
+  price: MoneyDto;
+  stock_quantity: number;
 }
 
 /** Product JSON from admin list. */
@@ -32,10 +54,53 @@ export interface ProductDto {
   enabled: boolean;
 }
 
-/** Admin product list body. */
+/** Product JSON including variants from admin GET/POST/PUT/PATCH. */
+export interface ProductDetailDto extends ProductDto {
+  variants: ProductVariantDto[];
+}
 
+/** Admin product list body. */
 export interface ProductListDto {
   items: ProductDto[];
+}
+
+/** Body for creating a variant. */
+export interface CreateVariantRequestDto {
+  sku: string;
+  name: string | null;
+  price_minor: number;
+  currency: string;
+  stock_quantity: number;
+}
+
+/** Body for creating a product with initial variants. */
+export interface CreateProductRequestDto {
+  name: string;
+  slug?: string | null;
+  description?: string | null;
+  category_id?: string | null;
+  enabled?: boolean;
+  variants: CreateVariantRequestDto[];
+}
+
+/** Variant upsert entry inside a product update payload. */
+export interface UpsertVariantRequestDto {
+  id?: string;
+  sku?: string;
+  name?: string | null;
+  price_minor?: number;
+  currency?: string;
+  stock_quantity?: number;
+}
+
+/** Body for updating a product (PUT/PATCH). */
+export interface PatchProductRequestDto {
+  name?: string;
+  slug?: string;
+  description?: string | null;
+  category_id?: string | null;
+  enabled?: boolean;
+  variants?: UpsertVariantRequestDto[];
 }
 
 /** Allowed fulfillment statuses for PATCH. */

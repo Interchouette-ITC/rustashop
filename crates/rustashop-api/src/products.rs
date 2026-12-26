@@ -147,7 +147,7 @@ pub struct ProductDetailResponse {
 }
 
 impl ProductDetailResponse {
-    fn from_parts(product: Product, variants: Vec<ProductVariant>) -> Self {
+    pub(crate) fn from_parts(product: Product, variants: Vec<ProductVariant>) -> Self {
         Self {
             id: product.id,
             category_id: product.category_id,

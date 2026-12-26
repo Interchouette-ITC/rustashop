@@ -772,6 +772,66 @@
         ]
       }
     },
+    "/v1/{admin_api_prefix}/categories": {
+      "get": {
+        "tags": [
+          "admin-products"
+        ],
+        "summary": "`GET /v1/{admin_api_prefix}/categories` `OpenAPI` path.",
+        "operationId": "list_admin_categories",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Maximum rows (capped).",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "description": "Rows to skip.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Category page",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CategoryListResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid bearer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "admin_bearer": []
+          }
+        ]
+      }
+    },
     "/v1/{admin_api_prefix}/orders": {
       "get": {
         "tags": [
@@ -967,9 +1027,271 @@
             "admin_bearer": []
           }
         ]
+      },
+      "post": {
+        "tags": [
+          "admin-products"
+        ],
+        "summary": "`POST /v1/{admin_api_prefix}/products` `OpenAPI` path.",
+        "operationId": "create_admin_product",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateAdminProductRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created product with variants",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductDetailResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid bearer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Duplicate slug or SKU",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "admin_bearer": []
+          }
+        ]
       }
     },
     "/v1/{admin_api_prefix}/products/{id}": {
+      "get": {
+        "tags": [
+          "admin-products"
+        ],
+        "summary": "`GET /v1/{admin_api_prefix}/products/{id}` `OpenAPI` path.",
+        "operationId": "get_admin_product",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Product id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Product with variants",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductDetailResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid bearer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown id",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "admin_bearer": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "admin-products"
+        ],
+        "summary": "`PUT /v1/{admin_api_prefix}/products/{id}` `OpenAPI` path.",
+        "operationId": "put_admin_product",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Product id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PatchAdminProductRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Updated product with variants",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductDetailResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid bearer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown product or variant id",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Duplicate slug or SKU",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "admin_bearer": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "admin-products"
+        ],
+        "summary": "`DELETE /v1/{admin_api_prefix}/products/{id}` `OpenAPI` path.",
+        "operationId": "delete_admin_product",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Product id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted product"
+          },
+          "401": {
+            "description": "Missing or invalid bearer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown id",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Variant is in an active cart",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "admin_bearer": []
+          }
+        ]
+      },
       "patch": {
         "tags": [
           "admin-products"
@@ -999,11 +1321,11 @@
         },
         "responses": {
           "200": {
-            "description": "Updated product",
+            "description": "Updated product with variants",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ProductResponse"
+                  "$ref": "#/components/schemas/ProductDetailResponse"
                 }
               }
             }
@@ -1019,7 +1341,371 @@
             }
           },
           "404": {
-            "description": "Unknown id",
+            "description": "Unknown product or variant id",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Duplicate slug or SKU",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "admin_bearer": []
+          }
+        ]
+      }
+    },
+    "/v1/{admin_api_prefix}/products/{id}/variants": {
+      "post": {
+        "tags": [
+          "admin-products"
+        ],
+        "summary": "`POST /v1/{admin_api_prefix}/products/{id}/variants` `OpenAPI` path.",
+        "operationId": "create_admin_variant",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Product id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateAdminVariantRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created variant",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductVariantResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid bearer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown product id",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Duplicate SKU",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "admin_bearer": []
+          }
+        ]
+      }
+    },
+    "/v1/{admin_api_prefix}/products/{id}/variants/{variant_id}": {
+      "put": {
+        "tags": [
+          "admin-products"
+        ],
+        "summary": "`PUT /v1/{admin_api_prefix}/products/{id}/variants/{variant_id}` `OpenAPI` path.",
+        "operationId": "put_admin_variant",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Product id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "variant_id",
+            "in": "path",
+            "description": "Variant id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateAdminVariantRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Updated variant",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductVariantResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid bearer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown product or variant id",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Duplicate SKU",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "admin_bearer": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "admin-products"
+        ],
+        "summary": "`DELETE /v1/{admin_api_prefix}/products/{id}/variants/{variant_id}` `OpenAPI` path.",
+        "operationId": "delete_admin_variant",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Product id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "variant_id",
+            "in": "path",
+            "description": "Variant id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted variant"
+          },
+          "401": {
+            "description": "Missing or invalid bearer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown product or variant id",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Variant is in an active cart",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "admin_bearer": []
+          }
+        ]
+      },
+      "patch": {
+        "tags": [
+          "admin-products"
+        ],
+        "summary": "`PATCH /v1/{admin_api_prefix}/products/{id}/variants/{variant_id}` `OpenAPI` path.",
+        "operationId": "patch_admin_variant",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Product id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "variant_id",
+            "in": "path",
+            "description": "Variant id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateAdminVariantRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Updated variant",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductVariantResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid bearer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown product or variant id",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Duplicate SKU",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation error",
             "content": {
               "application/json": {
                 "schema": {
@@ -1671,6 +2357,52 @@
           }
         }
       },
+      "CategoryListResponse": {
+        "type": "object",
+        "description": "List payload for `GET /v1/{admin_api_prefix}/categories`.",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CategoryResponse"
+            },
+            "description": "Page of categories."
+          }
+        }
+      },
+      "CategoryResponse": {
+        "type": "object",
+        "description": "Category JSON returned by admin category list.",
+        "required": [
+          "id",
+          "slug",
+          "name"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Stable identifier."
+          },
+          "name": {
+            "type": "string",
+            "description": "Display name."
+          },
+          "parent_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Optional parent category id."
+          },
+          "slug": {
+            "type": "string",
+            "description": "URL slug."
+          }
+        }
+      },
       "CheckoutRequest": {
         "type": "object",
         "description": "Body for `POST /v1/checkout`.",
@@ -1713,6 +2445,115 @@
             "$ref": "#/components/schemas/SandboxJobResponse",
             "description": "Job after commit."
           }
+        }
+      },
+      "CreateAdminProductRequest": {
+        "type": "object",
+        "description": "Body for `POST /v1/{admin_api_prefix}/products`.",
+        "required": [
+          "name",
+          "variants"
+        ],
+        "properties": {
+          "category_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Optional category UUID."
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Optional long description."
+          },
+          "enabled": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "Whether the product is offered on the storefront (defaults to `true`)."
+          },
+          "name": {
+            "type": "string",
+            "description": "Display name (required, non-empty)."
+          },
+          "slug": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Optional slug (derived from `name` when omitted or blank)."
+          },
+          "variants": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CreateAdminVariantRequest"
+            },
+            "description": "Initial purchasable variants (at least one required)."
+          }
+        },
+        "example": {
+          "category_id": null,
+          "description": "Stoneware mug, 350ml",
+          "enabled": true,
+          "name": "Ceramic Mug",
+          "slug": "ceramic-mug",
+          "variants": [
+            {
+              "currency": "EUR",
+              "name": "Red",
+              "price_minor": 1499,
+              "sku": "MUG-RED",
+              "stock_quantity": 25
+            }
+          ]
+        }
+      },
+      "CreateAdminVariantRequest": {
+        "type": "object",
+        "description": "Variant payload for product or variant creation.",
+        "required": [
+          "sku",
+          "price_minor",
+          "currency",
+          "stock_quantity"
+        ],
+        "properties": {
+          "currency": {
+            "type": "string",
+            "description": "Three-letter ISO currency code (for example `EUR`)."
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Optional variant label."
+          },
+          "price_minor": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Unit price in integer minor units (must be >= 0)."
+          },
+          "sku": {
+            "type": "string",
+            "description": "Unique stock-keeping unit."
+          },
+          "stock_quantity": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Available stock quantity (must be >= 0)."
+          }
+        },
+        "example": {
+          "currency": "EUR",
+          "name": "Red",
+          "price_minor": 1499,
+          "sku": "MUG-RED",
+          "stock_quantity": 25
         }
       },
       "CreateCartRequest": {
@@ -1975,15 +2816,53 @@
       },
       "PatchAdminProductRequest": {
         "type": "object",
-        "description": "Body for `PATCH /v1/{admin}/products/{id}`.",
-        "required": [
-          "enabled"
-        ],
+        "description": "Body for `PUT/PATCH /v1/{admin_api_prefix}/products/{id}`.\n\nBackward-compatible with `{\"enabled\": false}`. When `variants` is present,\nitems with `id` update existing variants and items without `id` create new ones;\nomitted variants are preserved.",
         "properties": {
+          "category_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Updated category UUID (`null` clears)."
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Updated description (`null` clears)."
+          },
           "enabled": {
-            "type": "boolean",
+            "type": [
+              "boolean",
+              "null"
+            ],
             "description": "Whether the product is offered on the storefront.",
             "example": false
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Updated display name."
+          },
+          "slug": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Updated URL slug (normalized)."
+          },
+          "variants": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/UpsertAdminVariantRequest"
+            },
+            "description": "Optional variant updates/creates."
           }
         },
         "example": {
@@ -2361,6 +3240,53 @@
           }
         }
       },
+      "UpdateAdminVariantRequest": {
+        "type": "object",
+        "description": "Body for `PUT/PATCH /v1/{admin_api_prefix}/products/{id}/variants/{variant_id}`.",
+        "properties": {
+          "currency": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Updated three-letter ISO currency code."
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Updated variant label (`null` clears)."
+          },
+          "price_minor": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Updated unit price in minor units (>= 0)."
+          },
+          "sku": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Updated SKU when provided."
+          },
+          "stock_quantity": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Updated stock quantity (>= 0)."
+          }
+        },
+        "example": {
+          "price_minor": 1599,
+          "stock_quantity": 18
+        }
+      },
       "UpdateCartLineRequest": {
         "type": "object",
         "description": "Body for `PATCH /v1/carts/{id}/lines/{line_id}`.",
@@ -2377,6 +3303,56 @@
         },
         "example": {
           "quantity": 2
+        }
+      },
+      "UpsertAdminVariantRequest": {
+        "type": "object",
+        "description": "Variant upsert item inside a product `PUT/PATCH` request.",
+        "properties": {
+          "currency": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Three-letter ISO currency code (required when creating)."
+          },
+          "id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Existing variant id to update; omit to create a new variant on the product."
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Optional variant label (`null` clears on update)."
+          },
+          "price_minor": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Unit price in minor units (required when creating; >= 0)."
+          },
+          "sku": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Variant SKU (required when creating)."
+          },
+          "stock_quantity": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Stock quantity (defaults to 0 when creating; >= 0)."
+          }
         }
       },
       "WebMcpAnnotations": {
@@ -2475,7 +3451,7 @@
     },
     {
       "name": "admin-products",
-      "description": "Operator product list"
+      "description": "Operator catalog CRUD (products, variants, categories)"
     },
     {
       "name": "sandbox",

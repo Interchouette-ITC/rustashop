@@ -67,7 +67,12 @@ impl ApiError {
             | DomainError::InvalidCartStatus(_)
             | DomainError::InvalidOrderState(_)
             | DomainError::IllegalOrderTransition { .. }
-            | DomainError::InvalidProductSlug(_) => Self::Unprocessable(error.to_string()),
+            | DomainError::InvalidProductSlug(_)
+            | DomainError::InvalidProductName
+            | DomainError::InvalidSku
+            | DomainError::NegativePrice(_)
+            | DomainError::NegativeStock(_)
+            | DomainError::MissingVariants => Self::Unprocessable(error.to_string()),
             DomainError::CartAlreadyCheckedOut => Self::Conflict,
             DomainError::LineNotFound(_) => Self::NotFound,
         }

@@ -23,10 +23,18 @@ export type {
 } from './admin-sandbox.api';
 export {
   ORDER_STATUSES,
+  type CategoryDto,
+  type CategoryListDto,
+  type CreateProductRequestDto,
+  type CreateVariantRequestDto,
   type MoneyDto,
   type OrderDto,
   type OrderListDto,
   type OrderStatus,
+  type PatchProductRequestDto,
+  type ProductDetailDto,
   type ProductDto,
   type ProductListDto,
+  type ProductVariantDto,
+  type UpsertVariantRequestDto,
 } from './models';
