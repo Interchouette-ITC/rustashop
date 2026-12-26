@@ -61,4 +61,10 @@ pub enum DomainError {
     /// Creating a product requires at least one purchasable variant.
     #[error("product must have at least one variant")]
     MissingVariants,
+    /// Category name is empty or whitespace-only.
+    #[error("category name must not be empty")]
+    InvalidCategoryName,
+    /// Category slug input produced an empty URL slug after normalization.
+    #[error("invalid category slug `{0}` (empty after normalization)")]
+    InvalidCategorySlug(String),
 }

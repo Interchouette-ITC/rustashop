@@ -10,6 +10,7 @@ mod cart_ws;
 mod cart_ws_session;
 mod carts;
 pub mod catalog_cache;
+mod categories;
 mod checkout;
 mod error;
 mod health;
@@ -48,14 +49,19 @@ pub use admin_prefix::{
     ADMIN_API_PREFIX_ENV, AdminApiPrefix, DEFAULT_ADMIN_API_PREFIX, configure_admin_routes,
 };
 pub use admin_products::{
-    create_admin_product, create_admin_variant, delete_admin_product, delete_admin_variant,
-    get_admin_product, list_admin_categories, list_admin_products, patch_admin_product,
-    patch_admin_variant, put_admin_product, put_admin_variant,
+    CategoryListResponse, CategoryResponse, CreateAdminCategoryRequest, PatchAdminCategoryRequest,
+    create_admin_category, create_admin_product, create_admin_variant, delete_admin_category,
+    delete_admin_product, delete_admin_variant, get_admin_product, list_admin_categories,
+    list_admin_products, patch_admin_category, patch_admin_product, patch_admin_variant,
+    put_admin_category, put_admin_product, put_admin_variant,
 };
 pub use ai_tools::{AiToolResponse, list_ai_tools, list_shop_ai_tools};
 pub use carts::{
     CartLineResponse, CartResponse, MoneyResponse, add_cart_line, create_cart, delete_cart_line,
     get_cart, update_cart_line,
+};
+pub use categories::{
+    CategoryTreeNodeResponse, CategoryTreeResponse, list_categories, list_category_products,
 };
 pub use checkout::{OrderLineResponse, OrderResponse, place_order};
 pub use health::{HealthResponse, health_json_body, healthz};

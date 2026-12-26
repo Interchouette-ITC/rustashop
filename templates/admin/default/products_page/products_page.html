@@ -250,4 +250,105 @@
     </ul>
   </div>
   }
+
+  @if (canShowActions) {
+  <section class="admin__panel rs-products__categories" aria-labelledby="categories-heading">
+    <div class="rs-products__header">
+      <div>
+        <h2 id="categories-heading" class="admin__subtitle">Categories</h2>
+        <p class="rs-products__hint">Organize products into a tree. Deleting a category keeps its products and promotes children to root.</p>
+      </div>
+      <button type="button" class="admin__btn admin__btn--primary" (click)="startCreateCategory()" [disabled]="busy">
+        + New category
+      </button>
+    </div>
+
+    @if (isEditingCategory) {
+    <div class="rs-products__editor" aria-labelledby="category-editor-heading">
+      <h3 id="category-editor-heading" class="rs-products__variants-title">{{ catEditorTitle }}</h3>
+      <div class="rs-products__grid">
+        <label class="rs-products__field">
+          <span class="rs-products__label">Name *</span>
+          <input
+            type="text"
+            class="admin__input"
+            placeholder="Home & Living"
+            [value]="catDraftName"
+            (input)="onCatNameInput($event)"
+            [disabled]="busy"
+          />
+        </label>
+
+        <label class="rs-products__field">
+          <span class="rs-products__label">Slug</span>
+          <input
+            type="text"
+            class="admin__input"
+            placeholder="Auto-generated from name"
+            [value]="catDraftSlug"
+            (input)="onCatSlugInput($event)"
+            [disabled]="busy"
+          />
+        </label>
+
+        <label class="rs-products__field">
+          <span class="rs-products__label">Parent category</span>
+          <select
+            class="admin__select"
+            [value]="catDraftParentId"
+            (change)="onCatParentChange($event)"
+            [disabled]="busy"
+          >
+            <option value="">Root (no parent)</option>
+            @for (parent_id of parentCategoryIds; track parent_id) {
+            <option [value]="parent_id">{{ categoryName(parent_id) }}</option>
+            }
+          </select>
+        </label>
+      </div>
+
+      <div class="rs-products__editor-actions">
+        <button type="button" class="admin__btn admin__btn--primary" (click)="saveCategory()" [disabled]="busy">
+          {{ catSaveLabel }}
+        </button>
+        <button type="button" class="admin__btn admin__btn--muted" (click)="cancelCategoryEdit()" [disabled]="busy">
+          Cancel
+        </button>
+      </div>
+    </div>
+    }
+
+    @if (emptyCategories) {
+    <p class="admin__empty">No categories yet.</p>
+    }
+
+    @if (hasCategories) {
+    <ul class="admin__table rs-products__table">
+      @for (cat_id of categoryIds; track cat_id) {
+      <li class="rs-products__row">
+        <span class="rs-products__cell-main">
+          <strong>{{ categoryName(cat_id) }}</strong>
+          <code class="rs-products__id">{{ cat_id }}</code>
+        </span>
+        <code class="rs-products__slug">{{ categorySlug(cat_id) }}</code>
+        <span class="rs-products__muted">{{ categoryParentName(cat_id) }}</span>
+        <span class="rs-products__row-actions">
+          <button type="button" class="admin__btn admin__btn--muted" (click)="startEditCategory(cat_id)" [disabled]="busy">
+            Edit
+          </button>
+          <button
+            type="button"
+            class="admin__btn admin__btn--muted rs-products__btn-danger"
+            (click)="deleteCategory(cat_id)"
+            [disabled]="busy"
+          >
+            {{ categoryDeleteLabel(cat_id) }}
+          </button>
+        </span>
+      </li>
+      }
+    </ul>
+    }
+  </section>
+  }
 </section>

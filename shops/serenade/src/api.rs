@@ -119,6 +119,21 @@ impl Product {
     }
 }
 
+/// Category tree node from `GET /v1/categories`.
+#[derive(Clone, Debug, Deserialize)]
+pub struct CategoryTreeNode {
+    pub slug: String,
+    pub name: String,
+    #[serde(default)]
+    pub children: Vec<Self>,
+}
+
+/// Public category tree response body.
+#[derive(Clone, Debug, Deserialize)]
+pub struct CategoryTreeResponse {
+    pub items: Vec<CategoryTreeNode>,
+}
+
 /// Paginated product list body.
 #[derive(Clone, Debug, Deserialize)]
 pub struct ProductListResponse {
@@ -268,6 +283,24 @@ async fn read_json<T: for<'de> Deserialize<'de>>(
 }
 
 /// `GET /v1/products`.
+/// `GET /v1/categories`.
+pub async fn list_categories() -> Result<CategoryTreeResponse, String> {
+    let resp = Request::get(&url("/v1/categories"))
+        .send()
+        .await
+        .map_err(|err| format!("network: {err}"))?;
+    read_json(resp).await
+}
+
+/// `GET /v1/categories/{slug}/products`.
+pub async fn list_category_products(slug: &str) -> Result<ProductListResponse, String> {
+    let resp = Request::get(&url(&format!("/v1/categories/{slug}/products")))
+        .send()
+        .await
+        .map_err(|err| format!("network: {err}"))?;
+    read_json(resp).await
+}
+
 pub async fn list_products() -> Result<ProductListResponse, String> {
     let resp = Request::get(&url("/v1/products"))
         .send()

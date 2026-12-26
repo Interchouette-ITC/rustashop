@@ -13,6 +13,11 @@ export const routes: Routes = [
           import('../components/product_list/product_list').then((m) => m.ProductListPage),
       },
       {
+        path: 'categories/:slug',
+        loadComponent: () =>
+          import('../components/product_list/product_list').then((m) => m.ProductListPage),
+      },
+      {
         path: 'products/:id',
         loadComponent: () =>
           import('../components/product_detail/product_detail').then((m) => m.ProductDetailPage),

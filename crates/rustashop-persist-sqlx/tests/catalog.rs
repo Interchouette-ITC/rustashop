@@ -931,3 +931,358 @@ async fn assert_dropped_product_faults(pool: &PgPool, repo: &SqlxCatalogReposito
         Err(PersistenceError::Internal { .. })
     ));
 }
+
+#[tokio::test]
+#[allow(clippy::too_many_lines)]
+async fn category_crud_tree_and_subtree_products() {
+    use rustashop_domain::{NewCategory, NewProduct, NewProductVariant, UpdateCategory};
+    use serenade_contracts::PersistenceError;
+
+    let Some((pool, repo)) = exclusive_catalog().await else {
+        return;
+    };
+
+    // Create root and child
+    let home = repo
+        .create_category(&NewCategory::try_new(None, None, "Home & Living").unwrap())
+        .await
+        .expect("create root");
+    assert_eq!(home.slug, "home-living");
+    assert_eq!(home.parent_id, None);
+
+    let mugs = repo
+        .create_category(&NewCategory::try_new(Some(&home.id), None, "Mugs").unwrap())
+        .await
+        .expect("create child");
+    assert_eq!(mugs.parent_id.as_deref(), Some(home.id.as_str()));
+
+    let travel_mugs = repo
+        .create_category(&NewCategory::try_new(Some(&mugs.id), Some("travel"), "Travel").unwrap())
+        .await
+        .expect("create grandchild");
+
+    // Same slug allowed under different parent
+    let other_tees = repo
+        .create_category(&NewCategory::try_new(Some(&home.id), Some("tees"), "Home Tees").unwrap())
+        .await
+        .expect("same slug different parent");
+    assert_eq!(other_tees.slug, "tees");
+
+    // Duplicate root slug & sibling slug rejected with category_slug conflict
+    assert!(matches!(
+        repo.create_category(&NewCategory::try_new(None, Some("home-living"), "Dup").unwrap())
+            .await,
+        Err(PersistenceError::Conflict {
+            constraint: "category_slug"
+        })
+    ));
+    assert!(matches!(
+        repo.create_category(&NewCategory::try_new(Some(&home.id), Some("mugs"), "Dup").unwrap())
+            .await,
+        Err(PersistenceError::Conflict {
+            constraint: "category_slug"
+        })
+    ));
+
+    // Missing parent rejected
+    assert!(matches!(
+        repo.create_category(
+            &NewCategory::try_new(
+                Some("00000000-0000-0000-0000-000000000000"),
+                None,
+                "Bad Parent",
+            )
+            .unwrap()
+        )
+        .await,
+        Err(PersistenceError::InvalidInput { .. })
+    ));
+
+    // Create products in child & grandchild (one enabled, one disabled)
+    let (cup, _) = repo
+        .create_product(
+            &NewProduct::try_new(
+                Some(&mugs.id),
+                None,
+                "Stoneware Cup",
+                None,
+                true,
+                vec![NewProductVariant::try_new("CUP-1", None, 1200, "EUR", 5).unwrap()],
+            )
+            .unwrap(),
+        )
+        .await
+        .expect("create cup");
+    let (_grand, _) = repo
+        .create_product(
+            &NewProduct::try_new(
+                Some(&travel_mugs.id),
+                None,
+                "Travel Flask",
+                None,
+                true,
+                vec![NewProductVariant::try_new("FLK-1", None, 2500, "EUR", 3).unwrap()],
+            )
+            .unwrap(),
+        )
+        .await
+        .expect("create flask");
+    let (_hidden, _) = repo
+        .create_product(
+            &NewProduct::try_new(
+                Some(&mugs.id),
+                None,
+                "Hidden Mug",
+                None,
+                false,
+                vec![NewProductVariant::try_new("HID-1", None, 1000, "EUR", 1).unwrap()],
+            )
+            .unwrap(),
+        )
+        .await
+        .expect("create hidden mug");
+
+    // list_category_tree_rows returns all rows
+    let all_rows = repo.list_category_tree_rows().await.expect("tree rows");
+    assert_eq!(all_rows.len(), 6);
+
+    // Subtree products include descendants, exclude disabled, paginate
+    let page = PageRequest {
+        limit: 10,
+        offset: 0,
+    };
+    let in_home = repo
+        .list_enabled_products_by_category_slug("home-living", page)
+        .await
+        .expect("home products")
+        .expect("home exists");
+    assert_eq!(
+        in_home.iter().map(|p| p.slug.as_str()).collect::<Vec<_>>(),
+        vec!["stoneware-cup", "travel-flask"]
+    );
+    let paged = repo
+        .list_enabled_products_by_category_slug(
+            "home-living",
+            PageRequest {
+                limit: 1,
+                offset: 1,
+            },
+        )
+        .await
+        .expect("paged")
+        .expect("exists");
+    assert_eq!(paged.len(), 1);
+    assert_eq!(paged[0].slug, "travel-flask");
+    assert!(
+        repo.list_enabled_products_by_category_slug("nope-slug", page)
+            .await
+            .expect("missing slug")
+            .is_none()
+    );
+
+    // Update: rename, slug, blank parent->root, self-parent rejected, cycle rejected, missing rejected
+    let renamed = repo
+        .update_category(
+            &travel_mugs.id,
+            &UpdateCategory {
+                parent_id: Some(Some("   ".to_owned())),
+                slug: Some("on-the-go".to_owned()),
+                name: Some("On The Go".to_owned()),
+            },
+        )
+        .await
+        .expect("rename & move to root");
+    assert_eq!(renamed.parent_id, None);
+    assert_eq!(renamed.slug, "on-the-go");
+    assert_eq!(renamed.name, "On The Go");
+
+    // Move back under mugs, then reject moving home inside mugs (cycle) & self-parent
+    let moved_back = repo
+        .update_category(
+            &travel_mugs.id,
+            &UpdateCategory {
+                parent_id: Some(Some(mugs.id.clone())),
+                ..UpdateCategory::default()
+            },
+        )
+        .await
+        .expect("move back");
+    assert_eq!(moved_back.parent_id.as_deref(), Some(mugs.id.as_str()));
+    assert!(matches!(
+        repo.update_category(
+            &home.id,
+            &UpdateCategory {
+                parent_id: Some(Some(home.id.clone())),
+                ..UpdateCategory::default()
+            },
+        )
+        .await,
+        Err(PersistenceError::InvalidInput { .. })
+    ));
+    assert!(matches!(
+        repo.update_category(
+            &home.id,
+            &UpdateCategory {
+                parent_id: Some(Some(travel_mugs.id.clone())),
+                ..UpdateCategory::default()
+            },
+        )
+        .await,
+        Err(PersistenceError::InvalidInput { .. })
+    ));
+    // Invalid name/slug & move to root (Some(None)) & no-op patch
+    assert!(matches!(
+        repo.update_category(
+            &home.id,
+            &UpdateCategory {
+                name: Some("   ".to_owned()),
+                ..UpdateCategory::default()
+            },
+        )
+        .await,
+        Err(PersistenceError::InvalidInput { .. })
+    ));
+    assert!(matches!(
+        repo.update_category(
+            &home.id,
+            &UpdateCategory {
+                slug: Some("!!!".to_owned()),
+                ..UpdateCategory::default()
+            },
+        )
+        .await,
+        Err(PersistenceError::InvalidInput { .. })
+    ));
+    let kept = repo
+        .update_category(&home.id, &UpdateCategory::default())
+        .await
+        .expect("noop update");
+    assert_eq!(kept.slug, "home-living");
+    let promoted = repo
+        .update_category(
+            &mugs.id,
+            &UpdateCategory {
+                parent_id: Some(None),
+                ..UpdateCategory::default()
+            },
+        )
+        .await
+        .expect("promote to root");
+    assert_eq!(promoted.parent_id, None);
+    assert!(matches!(
+        repo.update_category(
+            "00000000-0000-0000-0000-000000000000",
+            &UpdateCategory::default(),
+        )
+        .await,
+        Err(PersistenceError::NotFound { .. })
+    ));
+    // Conflict on update slug to existing root slug
+    assert!(matches!(
+        repo.update_category(
+            &mugs.id,
+            &UpdateCategory {
+                slug: Some("apparel".to_owned()),
+                ..UpdateCategory::default()
+            },
+        )
+        .await,
+        Err(PersistenceError::Conflict {
+            constraint: "category_slug"
+        })
+    ));
+
+    // Delete promotes child to root and sets product.category_id to NULL
+    repo.delete_category(&mugs.id).await.expect("delete mugs");
+    let child_after = CategoryRepository::find_by_id(&repo, &travel_mugs.id)
+        .await
+        .expect("find child")
+        .expect("child still exists");
+    assert_eq!(child_after.parent_id, None);
+    let cup_after = ProductRepository::find_by_id(&repo, &cup.id)
+        .await
+        .expect("find cup")
+        .expect("cup still exists");
+    assert_eq!(cup_after.category_id, None);
+    assert!(matches!(
+        repo.delete_category(&mugs.id).await,
+        Err(PersistenceError::NotFound { .. })
+    ));
+
+    unlock(&pool).await;
+}
+
+#[tokio::test]
+async fn category_methods_surface_invalid_id_and_db_faults() {
+    use rustashop_domain::{NewCategory, UpdateCategory};
+    use serenade_contracts::PersistenceError;
+
+    let Some((pool, repo)) = exclusive_catalog().await else {
+        return;
+    };
+    assert!(matches!(
+        repo.update_category("not-a-uuid", &UpdateCategory::default())
+            .await,
+        Err(PersistenceError::InvalidInput { .. })
+    ));
+    assert!(matches!(
+        repo.delete_category("not-a-uuid").await,
+        Err(PersistenceError::InvalidInput { .. })
+    ));
+
+    sqlx::query("DROP TABLE product CASCADE")
+        .execute(&pool)
+        .await
+        .expect("drop product");
+    assert!(matches!(
+        repo.list_enabled_products_by_category_slug(
+            "apparel",
+            PageRequest {
+                limit: 10,
+                offset: 0,
+            },
+        )
+        .await,
+        Err(PersistenceError::Internal { .. })
+    ));
+    // Missing parent on update_category
+    assert!(matches!(
+        repo.update_category(
+            APPAREL,
+            &UpdateCategory {
+                parent_id: Some(Some("00000000-0000-0000-0000-000000000000".to_owned())),
+                ..UpdateCategory::default()
+            },
+        )
+        .await,
+        Err(PersistenceError::InvalidInput { .. })
+    ));
+    sqlx::query("DROP TABLE category CASCADE")
+        .execute(&pool)
+        .await
+        .expect("drop category");
+    let page = PageRequest {
+        limit: 10,
+        offset: 0,
+    };
+    assert!(matches!(
+        repo.list_category_tree_rows().await,
+        Err(PersistenceError::Internal { .. })
+    ));
+    assert!(matches!(
+        repo.list_enabled_products_by_category_slug("apparel", page)
+            .await,
+        Err(PersistenceError::Internal { .. })
+    ));
+    assert!(matches!(
+        repo.create_category(&NewCategory::try_new(None, None, "X").unwrap())
+            .await,
+        Err(PersistenceError::Internal { .. })
+    ));
+    assert!(matches!(
+        repo.delete_category(APPAREL).await,
+        Err(PersistenceError::Internal { .. })
+    ));
+    restore_schema(&pool).await;
+    unlock(&pool).await;
+}

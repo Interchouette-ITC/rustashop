@@ -20,6 +20,7 @@ pub fn App() -> impl IntoView {
                     view! { <p class="shop__tagline">"Not found"</p> }
                 }>
                     <Route path=path!("/") view=CatalogPage />
+                    <Route path=path!("/categories/:slug") view=CatalogPage />
                     <Route path=path!("/discover") view=DiscoverPage />
                     <Route path=path!("/products/:id") view=ProductDetailPage />
                     <Route path=path!("/cart") view=CartPage />

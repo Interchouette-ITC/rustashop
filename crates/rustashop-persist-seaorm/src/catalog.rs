@@ -1,9 +1,10 @@
 //! `SeaORM` catalog repositories (reads and admin CRUD writes).
 
 use rustashop_domain::{
-    Category, CategoryRepository, Currency, Money, NewProduct, NewProductVariant, Product,
-    ProductRepository, ProductVariant, UpdateProduct, UpdateProductVariant, UpsertProductVariant,
-    normalize_optional_text, product_slug, validate_price, validate_product_name, validate_sku,
+    Category, CategoryRepository, Currency, Money, NewCategory, NewProduct, NewProductVariant,
+    Product, ProductRepository, ProductVariant, UpdateCategory, UpdateProduct,
+    UpdateProductVariant, UpsertProductVariant, category_slug, normalize_optional_text,
+    product_slug, validate_category_name, validate_price, validate_product_name, validate_sku,
     validate_stock,
 };
 use sea_orm::entity::prelude::*;
@@ -46,6 +47,180 @@ impl SeaOrmCatalogRepository {
             .await
             .map_err(|error| internal(&error))?;
         Ok(rows.into_iter().map(category_from_model).collect())
+    }
+
+    /// Lists all categories (unbounded) ordered by slug for building the public tree.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PersistenceError`] on query failure.
+    pub async fn list_category_tree_rows(&self) -> Result<Vec<Category>, PersistenceError> {
+        let rows = category::Entity::find()
+            .order_by_asc(category::Column::Slug)
+            .order_by_asc(category::Column::Id)
+            .all(&self.db)
+            .await
+            .map_err(|error| internal(&error))?;
+        Ok(rows.into_iter().map(category_from_model).collect())
+    }
+
+    /// Lists enabled products belonging to the category matching `slug` or any descendant.
+    ///
+    /// Returns `Ok(None)` when no category with `slug` exists.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PersistenceError`] on query failure.
+    pub async fn list_enabled_products_by_category_slug(
+        &self,
+        slug: &str,
+        page: PageRequest,
+    ) -> Result<Option<Vec<Product>>, PersistenceError> {
+        let all = category::Entity::find()
+            .all(&self.db)
+            .await
+            .map_err(|error| internal(&error))?;
+        let roots: Vec<Uuid> = all
+            .iter()
+            .filter(|cat| cat.slug == slug)
+            .map(|cat| cat.id)
+            .collect();
+        if roots.is_empty() {
+            return Ok(None);
+        }
+        let subtree = collect_descendant_ids(&all, &roots);
+        let rows = product::Entity::find()
+            .filter(product::Column::Enabled.eq(true))
+            .filter(product::Column::CategoryId.is_in(subtree))
+            .order_by_asc(product::Column::Slug)
+            .limit(u64::from(page.limit))
+            .offset(u64::from(page.offset))
+            .all(&self.db)
+            .await
+            .map_err(|error| internal(&error))?;
+        Ok(Some(rows.into_iter().map(product_from_model).collect()))
+    }
+
+    /// Creates a new category.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PersistenceError`] when the parent does not exist, the slug conflicts
+    /// at the same level, or the query fails.
+    pub async fn create_category(&self, input: &NewCategory) -> Result<Category, PersistenceError> {
+        let tx = self.db.begin().await.map_err(|error| internal(&error))?;
+        let parent_uuid = match input.parent_id.as_deref() {
+            Some(id) => Some(ensure_category_exists_conn(&tx, id).await?),
+            None => None,
+        };
+        let now = chrono::Utc::now().into();
+        let model = category::ActiveModel {
+            id: Set(Uuid::new_v4()),
+            parent_id: Set(parent_uuid),
+            slug: Set(input.slug.clone()),
+            name: Set(input.name.clone()),
+            created_at: Set(now),
+            updated_at: Set(now),
+        }
+        .insert(&tx)
+        .await
+        .map_err(|error| map_catalog_db_error(&error))?;
+        tx.commit().await.map_err(|error| internal(&error))?;
+        Ok(category_from_model(model))
+    }
+
+    /// Updates a category (rename, slug change, or reparent/move).
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PersistenceError::NotFound`] when missing, [`PersistenceError::InvalidInput`]
+    /// on invalid parent or cycle, [`PersistenceError::Conflict`] on duplicate slug at level,
+    /// or [`PersistenceError::Internal`] on database failure.
+    pub async fn update_category(
+        &self,
+        category_id: &str,
+        patch: &UpdateCategory,
+    ) -> Result<Category, PersistenceError> {
+        let uuid = parse_uuid(category_id)?;
+        let tx = self.db.begin().await.map_err(|error| internal(&error))?;
+        let all = category::Entity::find()
+            .all(&tx)
+            .await
+            .map_err(|error| internal(&error))?;
+        let existing = all
+            .iter()
+            .find(|cat| cat.id == uuid)
+            .cloned()
+            .ok_or_else(|| PersistenceError::NotFound {
+                entity: "category",
+                id: category_id.to_owned(),
+            })?;
+
+        let parent_id = match &patch.parent_id {
+            None => existing.parent_id,
+            Some(None) => None,
+            Some(Some(raw)) => match normalize_optional_text(Some(raw.as_str())) {
+                None => None,
+                Some(pid) => {
+                    let parent_uuid = parse_uuid(&pid)?;
+                    if parent_uuid == uuid {
+                        return Err(invalid_input("category cannot be its own parent"));
+                    }
+                    if !all.iter().any(|cat| cat.id == parent_uuid) {
+                        return Err(invalid_input(&format!("category `{pid}` not found")));
+                    }
+                    let descendants = collect_descendant_ids(&all, &[uuid]);
+                    if descendants.contains(&parent_uuid) {
+                        return Err(invalid_input(
+                            "cannot move a category inside its own descendant",
+                        ));
+                    }
+                    Some(parent_uuid)
+                }
+            },
+        };
+        let name = match &patch.name {
+            None => existing.name.clone(),
+            Some(raw) => {
+                validate_category_name(raw).map_err(|err| invalid_input(&err.to_string()))?
+            }
+        };
+        let slug = match &patch.slug {
+            None => existing.slug.clone(),
+            Some(raw) => category_slug(raw).map_err(|err| invalid_input(&err.to_string()))?,
+        };
+
+        let mut active: category::ActiveModel = existing.into();
+        active.parent_id = Set(parent_id);
+        active.slug = Set(slug);
+        active.name = Set(name);
+        active.updated_at = Set(chrono::Utc::now().into());
+        let updated = active
+            .update(&tx)
+            .await
+            .map_err(|error| map_catalog_db_error(&error))?;
+        tx.commit().await.map_err(|error| internal(&error))?;
+        Ok(category_from_model(updated))
+    }
+
+    /// Deletes a category. Child categories become roots and products become uncategorized.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PersistenceError::NotFound`] when missing or database errors.
+    pub async fn delete_category(&self, category_id: &str) -> Result<(), PersistenceError> {
+        let uuid = parse_uuid(category_id)?;
+        let deleted = category::Entity::delete_by_id(uuid)
+            .exec(&self.db)
+            .await
+            .map_err(|error| internal(&error))?;
+        if deleted.rows_affected == 0 {
+            return Err(PersistenceError::NotFound {
+                entity: "category",
+                id: category_id.to_owned(),
+            });
+        }
+        Ok(())
     }
 
     /// Lists all products for admin (includes disabled), slug order.
@@ -358,6 +533,20 @@ impl SeaOrmCatalogRepository {
     }
 }
 
+fn collect_descendant_ids(all: &[category::Model], roots: &[Uuid]) -> Vec<Uuid> {
+    use std::collections::HashSet;
+    let mut seen: HashSet<Uuid> = roots.iter().copied().collect();
+    let mut stack: Vec<Uuid> = roots.to_vec();
+    while let Some(current) = stack.pop() {
+        for cat in all {
+            if cat.parent_id == Some(current) && seen.insert(cat.id) {
+                stack.push(cat.id);
+            }
+        }
+    }
+    seen.into_iter().collect()
+}
+
 async fn ensure_category_exists_conn<C: ConnectionTrait>(
     db: &C,
     category_id: &str,
@@ -523,6 +712,10 @@ fn map_catalog_db_error(error: &DbErr) -> PersistenceError {
             "product_slug"
         } else if text.contains("product_variant_sku_key") {
             "product_variant_sku"
+        } else if text.contains("category_slug_parent_unique")
+            || text.contains("category_root_slug_idx")
+        {
+            "category_slug"
         } else {
             "catalog_unique"
         };

@@ -5,7 +5,7 @@ use rangular::aot::HostCell;
 use rangular::host::{Host, HostError, Value};
 
 use crate::api::{
-    self, Category, CreateProductBody, CreateVariantBody, PatchProductBody, Product,
+    self, Category, CreateCategoryBody, CreateProductBody, CreateVariantBody, PatchCategoryBody, PatchProductBody, Product,
     ProductVariant, UpsertVariantBody,
 };
 use crate::head::HeadCtx;
@@ -105,6 +105,12 @@ pub fn ProductsPage() -> impl IntoView {
     let enabled_draft = RwSignal::new(true);
     let variant_drafts = RwSignal::new(Vec::<VariantDraft>::new());
     let next_variant_key = RwSignal::new(1u32);
+    let editing_category = RwSignal::new(false);
+    let editing_category_id = RwSignal::new(Option::<String>::None);
+    let confirm_delete_category_id = RwSignal::new(Option::<String>::None);
+    let cat_name_draft = RwSignal::new(String::new());
+    let cat_slug_draft = RwSignal::new(String::new());
+    let cat_parent_draft = RwSignal::new(String::new());
 
     Effect::new(move |_| {
         head.set_products();
@@ -116,6 +122,9 @@ pub fn ProductsPage() -> impl IntoView {
         if tokens.token.get().is_empty() {
             editing.set(false);
             editing_product_id.set(None);
+            editing_category.set(false);
+            editing_category_id.set(None);
+            confirm_delete_category_id.set(None);
             notice.set(None);
         }
     });
@@ -138,6 +147,12 @@ pub fn ProductsPage() -> impl IntoView {
             category_draft: category_draft.get(),
             enabled_draft: enabled_draft.get(),
             variant_drafts: variant_drafts.get(),
+            editing_category: editing_category.get(),
+            editing_category_id: editing_category_id.get(),
+            confirm_delete_category_id: confirm_delete_category_id.get(),
+            cat_name_draft: cat_name_draft.get(),
+            cat_slug_draft: cat_slug_draft.get(),
+            cat_parent_draft: cat_parent_draft.get(),
             state: PageSignals {
                 tokens,
                 products,
@@ -156,6 +171,12 @@ pub fn ProductsPage() -> impl IntoView {
                 enabled_draft,
                 variant_drafts,
                 next_variant_key,
+                editing_category,
+                editing_category_id,
+                confirm_delete_category_id,
+                cat_name_draft,
+                cat_slug_draft,
+                cat_parent_draft,
             },
         }))
     }
@@ -180,6 +201,12 @@ struct PageSignals {
     enabled_draft: RwSignal<bool>,
     variant_drafts: RwSignal<Vec<VariantDraft>>,
     next_variant_key: RwSignal<u32>,
+    editing_category: RwSignal<bool>,
+    editing_category_id: RwSignal<Option<String>>,
+    confirm_delete_category_id: RwSignal<Option<String>>,
+    cat_name_draft: RwSignal<String>,
+    cat_slug_draft: RwSignal<String>,
+    cat_parent_draft: RwSignal<String>,
 }
 
 fn spawn_reload(
@@ -491,6 +518,89 @@ fn spawn_save_product(s: &PageSignals) {
     });
 }
 
+fn spawn_save_category(s: &PageSignals) {
+    let s = *s;
+    let token = s.tokens.token.get();
+    if token.is_empty() {
+        return;
+    }
+    let name = s.cat_name_draft.get().trim().to_owned();
+    if name.is_empty() {
+        s.error.set(Some("Category name is required.".to_owned()));
+        return;
+    }
+    let slug = s.cat_slug_draft.get().trim().to_owned();
+    let parent_id = {
+        let trimmed = s.cat_parent_draft.get().trim().to_owned();
+        (!trimmed.is_empty()).then_some(trimmed)
+    };
+    let editing_id = s.editing_category_id.get();
+    leptos::task::spawn_local(async move {
+        s.busy.set(true);
+        s.error.set(None);
+        s.notice.set(None);
+        let result = if let Some(cid) = editing_id {
+            let body = PatchCategoryBody {
+                name: Some(name),
+                slug: (!slug.is_empty()).then_some(slug),
+                parent_id,
+            };
+            api::patch_category(&token, &cid, &body).await.map(|_| "Category updated.")
+        } else {
+            let body = CreateCategoryBody {
+                name,
+                slug: (!slug.is_empty()).then_some(slug),
+                parent_id,
+            };
+            api::create_category(&token, &body).await.map(|_| "Category created.")
+        };
+        match result {
+            Ok(msg) => {
+                s.editing_category.set(false);
+                s.editing_category_id.set(None);
+                s.notice.set(Some(msg.to_owned()));
+                spawn_reload(s.tokens, s.products, s.categories, s.busy, s.error);
+            }
+            Err(msg) => {
+                s.error.set(Some(msg));
+                s.busy.set(false);
+            }
+        }
+    });
+}
+
+fn spawn_delete_category(s: &PageSignals, category_id: String) {
+    let s = *s;
+    let token = s.tokens.token.get();
+    if token.is_empty() {
+        return;
+    }
+    if s.confirm_delete_category_id.get().as_deref() != Some(category_id.as_str()) {
+        s.confirm_delete_category_id.set(Some(category_id));
+        return;
+    }
+    leptos::task::spawn_local(async move {
+        s.busy.set(true);
+        s.error.set(None);
+        s.notice.set(None);
+        match api::delete_category(&token, &category_id).await {
+            Ok(()) => {
+                s.confirm_delete_category_id.set(None);
+                if s.editing_category_id.get().as_deref() == Some(category_id.as_str()) {
+                    s.editing_category.set(false);
+                    s.editing_category_id.set(None);
+                }
+                s.notice.set(Some("Category deleted.".to_owned()));
+                spawn_reload(s.tokens, s.products, s.categories, s.busy, s.error);
+            }
+            Err(msg) => {
+                s.error.set(Some(msg));
+                s.busy.set(false);
+            }
+        }
+    });
+}
+
 #[allow(clippy::struct_excessive_bools)]
 struct ProductsPageHost {
     products: Vec<Product>,
@@ -509,6 +619,12 @@ struct ProductsPageHost {
     category_draft: String,
     enabled_draft: bool,
     variant_drafts: Vec<VariantDraft>,
+    editing_category: bool,
+    editing_category_id: Option<String>,
+    confirm_delete_category_id: Option<String>,
+    cat_name_draft: String,
+    cat_slug_draft: String,
+    cat_parent_draft: String,
     state: PageSignals,
 }
 
@@ -592,6 +708,31 @@ impl Host for ProductsPageHost {
                     .map(|product| Value::Str(product.id.clone()))
                     .collect(),
             )),
+            "isEditingCategory" => Some(Value::Bool(self.has_token && self.editing_category)),
+            "hasCategories" => Some(Value::Bool(self.has_token && !self.categories.is_empty())),
+            "emptyCategories" => Some(Value::Bool(
+                self.has_token && !self.busy && self.categories.is_empty() && !self.editing_category,
+            )),
+            "catEditorTitle" => Some(Value::Str(if self.editing_category_id.is_some() {
+                "Edit category".to_owned()
+            } else {
+                "New category".to_owned()
+            })),
+            "catSaveLabel" => Some(Value::Str(if self.editing_category_id.is_some() {
+                "Save category".to_owned()
+            } else {
+                "Create category".to_owned()
+            })),
+            "catDraftName" => Some(Value::Str(self.cat_name_draft.clone())),
+            "catDraftSlug" => Some(Value::Str(self.cat_slug_draft.clone())),
+            "catDraftParentId" => Some(Value::Str(self.cat_parent_draft.clone())),
+            "parentCategoryIds" => Some(Value::List(
+                self.categories
+                    .iter()
+                    .filter(|cat| self.editing_category_id.as_deref() != Some(cat.id.as_str()))
+                    .map(|cat| Value::Str(cat.id.clone()))
+                    .collect(),
+            )),
             "categoryIds" => Some(Value::List(
                 self.categories
                     .iter()
@@ -653,6 +794,80 @@ impl Host for ProductsPageHost {
                 Ok(Value::Str(name))
             }
             "categoryName" => Ok(Value::Str(self.category_name_by_id(id))),
+            "categorySlug" => Ok(Value::Str(
+                self.categories
+                    .iter()
+                    .find(|cat| cat.id == id)
+                    .map_or_default(|cat| cat.slug.clone()),
+            )),
+            "categoryParentName" => Ok(Value::Str(
+                self.categories
+                    .iter()
+                    .find(|cat| cat.id == id)
+                    .and_then(|cat| cat.parent_id.as_deref())
+                    .map_or_else(|| "Root".to_owned(), |pid| {
+                        let name = self.category_name_by_id(pid);
+                        if name.is_empty() { "—".to_owned() } else { name }
+                    }),
+            )),
+            "categoryDeleteLabel" => Ok(Value::Str(
+                if self.confirm_delete_category_id.as_deref() == Some(id) {
+                    "Confirm delete".to_owned()
+                } else {
+                    "Delete".to_owned()
+                },
+            )),
+            "startCreateCategory" => {
+                self.state.error.set(None);
+                self.state.notice.set(None);
+                self.state.confirm_delete_category_id.set(None);
+                self.state.editing_category_id.set(None);
+                self.state.cat_name_draft.set(String::new());
+                self.state.cat_slug_draft.set(String::new());
+                self.state.cat_parent_draft.set(String::new());
+                self.state.editing_category.set(true);
+                Ok(Value::Unit)
+            }
+            "startEditCategory" => {
+                if let Some(cat) = self.categories.iter().find(|item| item.id == id) {
+                    self.state.error.set(None);
+                    self.state.notice.set(None);
+                    self.state.confirm_delete_category_id.set(None);
+                    self.state.editing_category_id.set(Some(cat.id.clone()));
+                    self.state.cat_name_draft.set(cat.name.clone());
+                    self.state.cat_slug_draft.set(cat.slug.clone());
+                    self.state
+                        .cat_parent_draft
+                        .set(cat.parent_id.clone().unwrap_or_default());
+                    self.state.editing_category.set(true);
+                }
+                Ok(Value::Unit)
+            }
+            "cancelCategoryEdit" => {
+                self.state.editing_category.set(false);
+                self.state.editing_category_id.set(None);
+                Ok(Value::Unit)
+            }
+            "onCatNameInput" => {
+                self.state.cat_name_draft.set(event_value(args, 0));
+                Ok(Value::Unit)
+            }
+            "onCatSlugInput" => {
+                self.state.cat_slug_draft.set(event_value(args, 0));
+                Ok(Value::Unit)
+            }
+            "onCatParentChange" => {
+                self.state.cat_parent_draft.set(event_value(args, 0));
+                Ok(Value::Unit)
+            }
+            "saveCategory" => {
+                spawn_save_category(&self.state);
+                Ok(Value::Unit)
+            }
+            "deleteCategory" => {
+                spawn_delete_category(&self.state, id.to_owned());
+                Ok(Value::Unit)
+            }
             "variantSku" => Ok(self.variant_field(id, |v| v.sku.clone())),
             "variantName" => Ok(self.variant_field(id, |v| v.name.clone())),
             "variantPrice" => Ok(self.variant_field(id, |v| v.price_text.clone())),

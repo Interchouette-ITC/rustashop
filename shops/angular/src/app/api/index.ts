@@ -21,6 +21,8 @@ export type {
   ProductDetailResponse,
   ProductListResponse,
   ProductResponse,
+  CategoryTreeNodeResponse,
+  CategoryTreeResponse,
   ProductVariantResponse,
   UpdateCartLineRequest,
 } from './models';

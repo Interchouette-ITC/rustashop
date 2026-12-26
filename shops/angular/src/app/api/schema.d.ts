@@ -124,6 +124,40 @@ export interface paths {
         patch: operations["update_cart_line"];
         trace?: never;
     };
+    "/v1/categories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** `GET /v1/categories` `OpenAPI` path (served by the Serenade HTTP front controller). */
+        get: operations["list_categories"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/categories/{slug}/products": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** `GET /v1/categories/{slug}/products` `OpenAPI` path (served by the Serenade HTTP front controller). */
+        get: operations["list_category_products"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/checkout": {
         parameters: {
             query?: never;
@@ -167,6 +201,23 @@ export interface paths {
         };
         /** `GET /v1/products/{id}` `OpenAPI` path (served by the Serenade HTTP front controller). */
         get: operations["get_product"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/webmcp/tools.json": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** `GET /v1/webmcp/tools.json` `OpenAPI` stub. */
+        get: operations["list_webmcp_tools"];
         put?: never;
         post?: never;
         delete?: never;
@@ -243,6 +294,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/{admin_api_prefix}/categories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** `GET /v1/{admin_api_prefix}/categories` `OpenAPI` path. */
+        get: operations["list_admin_categories"];
+        put?: never;
+        /** `POST /v1/{admin_api_prefix}/categories` `OpenAPI` path (Serenade front). */
+        post: operations["create_admin_category"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/{admin_api_prefix}/categories/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** `PUT /v1/{admin_api_prefix}/categories/{id}` `OpenAPI` path (Serenade front). */
+        put: operations["put_admin_category"];
+        post?: never;
+        /** `DELETE /v1/{admin_api_prefix}/categories/{id}` `OpenAPI` path (Serenade front). */
+        delete: operations["delete_admin_category"];
+        options?: never;
+        head?: never;
+        /** `PATCH /v1/{admin_api_prefix}/categories/{id}` `OpenAPI` path (Serenade front). */
+        patch: operations["patch_admin_category"];
+        trace?: never;
+    };
     "/v1/{admin_api_prefix}/orders": {
         parameters: {
             query?: never;
@@ -287,11 +375,68 @@ export interface paths {
         /** `GET /v1/{admin_api_prefix}/products` `OpenAPI` path (Serenade front). */
         get: operations["list_admin_products"];
         put?: never;
-        post?: never;
+        /** `POST /v1/{admin_api_prefix}/products` `OpenAPI` path. */
+        post: operations["create_admin_product"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/v1/{admin_api_prefix}/products/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** `GET /v1/{admin_api_prefix}/products/{id}` `OpenAPI` path. */
+        get: operations["get_admin_product"];
+        /** `PUT /v1/{admin_api_prefix}/products/{id}` `OpenAPI` path. */
+        put: operations["put_admin_product"];
+        post?: never;
+        /** `DELETE /v1/{admin_api_prefix}/products/{id}` `OpenAPI` path. */
+        delete: operations["delete_admin_product"];
+        options?: never;
+        head?: never;
+        /** `PATCH /v1/{admin_api_prefix}/products/{id}` `OpenAPI` path (Serenade front). */
+        patch: operations["patch_admin_product"];
+        trace?: never;
+    };
+    "/v1/{admin_api_prefix}/products/{id}/variants": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** `POST /v1/{admin_api_prefix}/products/{id}/variants` `OpenAPI` path. */
+        post: operations["create_admin_variant"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/{admin_api_prefix}/products/{id}/variants/{variant_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** `PUT /v1/{admin_api_prefix}/products/{id}/variants/{variant_id}` `OpenAPI` path. */
+        put: operations["put_admin_variant"];
+        post?: never;
+        /** `DELETE /v1/{admin_api_prefix}/products/{id}/variants/{variant_id}` `OpenAPI` path. */
+        delete: operations["delete_admin_variant"];
+        options?: never;
+        head?: never;
+        /** `PATCH /v1/{admin_api_prefix}/products/{id}/variants/{variant_id}` `OpenAPI` path. */
+        patch: operations["patch_admin_variant"];
         trace?: never;
     };
     "/v1/{admin_api_prefix}/sandbox/audit": {
@@ -480,10 +625,14 @@ export interface components {
             name: string;
             /** @description Matching `OpenAPI` path template. */
             openapi_path: string;
+            /** @description Advertised on remote MCP (`/mcp`). */
+            remote_mcp: boolean;
             /** @description Shop vs admin authz class (`shop` / `admin`). */
             scope: string;
             /** @description One-line capability summary. */
             summary: string;
+            /** @description Advertised on browser `WebMCP` (experimental). */
+            webmcp: boolean;
         };
         /** @description Cart line JSON. */
         CartLineResponse: {
@@ -522,10 +671,54 @@ export interface components {
             /** @description Session token. */
             token: string;
         };
+        /** @description List payload for `GET /v1/{admin_api_prefix}/categories`. */
+        CategoryListResponse: {
+            /** @description Page of categories. */
+            items: components["schemas"]["CategoryResponse"][];
+        };
+        /** @description Category JSON returned by admin category list. */
+        CategoryResponse: {
+            /** @description Stable identifier. */
+            id: string;
+            /** @description Display name. */
+            name: string;
+            /** @description Optional parent category id. */
+            parent_id?: string | null;
+            /** @description URL slug. */
+            slug: string;
+        };
+        /**
+         * @description Nested category node returned by `GET /v1/categories`.
+         * @example {
+         *       "children": [],
+         *       "id": "11111111-1111-1111-1111-111111111111",
+         *       "name": "Apparel",
+         *       "parent_id": null,
+         *       "slug": "apparel"
+         *     }
+         */
+        CategoryTreeNodeResponse: {
+            /** @description Child categories ordered by slug. */
+            children: components["schemas"]["CategoryTreeNodeResponse"][];
+            /** @description Stable identifier. */
+            id: string;
+            /** @description Display name. */
+            name: string;
+            /** @description Optional parent category id. */
+            parent_id?: string | null;
+            /** @description URL slug unique within the parent. */
+            slug: string;
+        };
+        /** @description Tree payload for `GET /v1/categories`. */
+        CategoryTreeResponse: {
+            /** @description Root category nodes (each with nested `children`). */
+            items: components["schemas"]["CategoryTreeNodeResponse"][];
+        };
         /**
          * @description Body for `POST /v1/checkout`.
          * @example {
-         *       "cart_id": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"
+         *       "cart_id": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+         *       "email": "buyer@example.test"
          *     }
          */
         CheckoutRequest: {
@@ -534,6 +727,11 @@ export interface components {
              * @example aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa
              */
             cart_id: string;
+            /**
+             * @description Optional confirmation recipient (`serenade-mailer` when set).
+             * @example buyer@example.test
+             */
+            email?: string | null;
         };
         /** @description Commit response: updated job + cart snapshot after host apply. */
         CommitSandboxJobResponse: {
@@ -541,6 +739,83 @@ export interface components {
             cart: components["schemas"]["CartResponse"];
             /** @description Job after commit. */
             job: components["schemas"]["SandboxJobResponse"];
+        };
+        /**
+         * @description Body for `POST /v1/{admin_api_prefix}/categories`.
+         * @example {
+         *       "name": "Home & Living",
+         *       "parent_id": null,
+         *       "slug": "home-living"
+         *     }
+         */
+        CreateAdminCategoryRequest: {
+            /** @description Display name (required, non-empty). */
+            name: string;
+            /** @description Optional parent category UUID. */
+            parent_id?: string | null;
+            /** @description Optional URL slug (derived from `name` when omitted or blank). */
+            slug?: string | null;
+        };
+        /**
+         * @description Body for `POST /v1/{admin_api_prefix}/products`.
+         * @example {
+         *       "category_id": null,
+         *       "description": "Stoneware mug, 350ml",
+         *       "enabled": true,
+         *       "name": "Ceramic Mug",
+         *       "slug": "ceramic-mug",
+         *       "variants": [
+         *         {
+         *           "currency": "EUR",
+         *           "name": "Red",
+         *           "price_minor": 1499,
+         *           "sku": "MUG-RED",
+         *           "stock_quantity": 25
+         *         }
+         *       ]
+         *     }
+         */
+        CreateAdminProductRequest: {
+            /** @description Optional category UUID. */
+            category_id?: string | null;
+            /** @description Optional long description. */
+            description?: string | null;
+            /** @description Whether the product is offered on the storefront (defaults to `true`). */
+            enabled?: boolean | null;
+            /** @description Display name (required, non-empty). */
+            name: string;
+            /** @description Optional slug (derived from `name` when omitted or blank). */
+            slug?: string | null;
+            /** @description Initial purchasable variants (at least one required). */
+            variants: components["schemas"]["CreateAdminVariantRequest"][];
+        };
+        /**
+         * @description Variant payload for product or variant creation.
+         * @example {
+         *       "currency": "EUR",
+         *       "name": "Red",
+         *       "price_minor": 1499,
+         *       "sku": "MUG-RED",
+         *       "stock_quantity": 25
+         *     }
+         */
+        CreateAdminVariantRequest: {
+            /** @description Three-letter ISO currency code (for example `EUR`). */
+            currency: string;
+            /** @description Optional variant label. */
+            name?: string | null;
+            /**
+             * Format: int64
+             * @description Unit price in integer minor units (must be >= 0).
+             */
+            price_minor: number;
+            /** @description Unique stock-keeping unit. */
+            sku: string;
+            /**
+             * Format: int32
+             * @description Available stock quantity (must be >= 0).
+             */
+            stock_quantity: number;
         };
         /**
          * @description Body for `POST /v1/carts`.
@@ -654,6 +929,48 @@ export interface components {
             state: string;
             /** @description Payable total. */
             total: components["schemas"]["MoneyResponse"];
+        };
+        /**
+         * @description Body for `PUT/PATCH /v1/{admin_api_prefix}/categories/{id}`.
+         * @example {
+         *       "name": "Kitchenware",
+         *       "parent_id": null
+         *     }
+         */
+        PatchAdminCategoryRequest: {
+            /** @description Updated display name. */
+            name?: string | null;
+            /** @description Updated parent category UUID (`null` moves to root). */
+            parent_id?: string | null;
+            /** @description Updated URL slug (normalized). */
+            slug?: string | null;
+        };
+        /**
+         * @description Body for `PUT/PATCH /v1/{admin_api_prefix}/products/{id}`.
+         *
+         *     Backward-compatible with `{"enabled": false}`. When `variants` is present,
+         *     items with `id` update existing variants and items without `id` create new ones;
+         *     omitted variants are preserved.
+         * @example {
+         *       "enabled": false
+         *     }
+         */
+        PatchAdminProductRequest: {
+            /** @description Updated category UUID (`null` clears). */
+            category_id?: string | null;
+            /** @description Updated description (`null` clears). */
+            description?: string | null;
+            /**
+             * @description Whether the product is offered on the storefront.
+             * @example false
+             */
+            enabled?: boolean | null;
+            /** @description Updated display name. */
+            name?: string | null;
+            /** @description Updated URL slug (normalized). */
+            slug?: string | null;
+            /** @description Optional variant updates/creates. */
+            variants?: components["schemas"]["UpsertAdminVariantRequest"][] | null;
         };
         /**
          * @description Body for admin order status PATCH.
@@ -800,7 +1117,7 @@ export interface components {
             id: string;
             /** @description Job type. */
             job_type: string;
-            proposal?: null | components["schemas"]["SandboxProposalResponse"];
+            proposal?: components["schemas"]["SandboxProposalResponse"] | null;
             /** @description Fingerprint of the fixture source used. */
             source_hash: string;
             /** @description Lifecycle status. */
@@ -828,6 +1145,31 @@ export interface components {
             quantity: number;
         };
         /**
+         * @description Body for `PUT/PATCH /v1/{admin_api_prefix}/products/{id}/variants/{variant_id}`.
+         * @example {
+         *       "price_minor": 1599,
+         *       "stock_quantity": 18
+         *     }
+         */
+        UpdateAdminVariantRequest: {
+            /** @description Updated three-letter ISO currency code. */
+            currency?: string | null;
+            /** @description Updated variant label (`null` clears). */
+            name?: string | null;
+            /**
+             * Format: int64
+             * @description Updated unit price in minor units (>= 0).
+             */
+            price_minor?: number | null;
+            /** @description Updated SKU when provided. */
+            sku?: string | null;
+            /**
+             * Format: int32
+             * @description Updated stock quantity (>= 0).
+             */
+            stock_quantity?: number | null;
+        };
+        /**
          * @description Body for `PATCH /v1/carts/{id}/lines/{line_id}`.
          * @example {
          *       "quantity": 2
@@ -840,6 +1182,51 @@ export interface components {
              * @example 2
              */
             quantity: number;
+        };
+        /** @description Variant upsert item inside a product `PUT/PATCH` request. */
+        UpsertAdminVariantRequest: {
+            /** @description Three-letter ISO currency code (required when creating). */
+            currency?: string | null;
+            /** @description Existing variant id to update; omit to create a new variant on the product. */
+            id?: string | null;
+            /** @description Optional variant label (`null` clears on update). */
+            name?: string | null;
+            /**
+             * Format: int64
+             * @description Unit price in minor units (required when creating; >= 0).
+             */
+            price_minor?: number | null;
+            /** @description Variant SKU (required when creating). */
+            sku?: string | null;
+            /**
+             * Format: int32
+             * @description Stock quantity (defaults to 0 when creating; >= 0).
+             */
+            stock_quantity?: number | null;
+        };
+        /** @description Safety hints for `WebMCP` clients. */
+        WebMcpAnnotations: {
+            /** @description Consequential hint. */
+            consequentialHint: boolean;
+            /** @description Destructive hint. */
+            destructiveHint: boolean;
+            /** @description Read-only hint. */
+            readOnlyHint: boolean;
+        };
+        /** @description One `WebMCP` tool row for `tools.json`. */
+        WebMcpToolResponse: {
+            /** @description MCP safety annotations. */
+            annotations: components["schemas"]["WebMcpAnnotations"];
+            /** @description Description. */
+            description: string;
+            /** @description Empty object schema placeholder (agents fill query/body as needed). */
+            inputSchema: unknown;
+            /** @description HTTP method. */
+            method: string;
+            /** @description Stable tool name. */
+            name: string;
+            /** @description Path template (commerce API). */
+            path: string;
         };
     };
     responses: never;
@@ -1119,6 +1506,63 @@ export interface operations {
             };
         };
     };
+    list_categories: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Category tree */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CategoryTreeResponse"];
+                };
+            };
+        };
+    };
+    list_category_products: {
+        parameters: {
+            query?: {
+                /** @description Maximum rows (capped). */
+                limit?: number;
+                /** @description Rows to skip. */
+                offset?: number;
+            };
+            header?: never;
+            path: {
+                /** @description Category URL slug */
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Enabled products in category subtree */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductListResponse"];
+                };
+            };
+            /** @description Category not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     place_order: {
         parameters: {
             query?: never;
@@ -1302,6 +1746,26 @@ export interface operations {
             };
         };
     };
+    list_webmcp_tools: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Shop WebMCP tool catalog (experimental) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebMcpToolResponse"][];
+                };
+            };
+        };
+    };
     list_ai_providers: {
         parameters: {
             query?: never;
@@ -1431,6 +1895,256 @@ export interface operations {
             };
         };
     };
+    list_admin_categories: {
+        parameters: {
+            query?: {
+                /** @description Maximum rows (capped). */
+                limit?: number;
+                /** @description Rows to skip. */
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Category page */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CategoryListResponse"];
+                };
+            };
+            /** @description Missing or invalid bearer */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    create_admin_category: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateAdminCategoryRequest"];
+            };
+        };
+        responses: {
+            /** @description Category created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CategoryResponse"];
+                };
+            };
+            /** @description Missing or invalid bearer */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Duplicate slug at same level */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Invalid input */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    put_admin_category: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Category UUID */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PatchAdminCategoryRequest"];
+            };
+        };
+        responses: {
+            /** @description Category updated */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CategoryResponse"];
+                };
+            };
+            /** @description Missing or invalid bearer */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Category not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Duplicate slug at same level */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Invalid input or cycle */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    delete_admin_category: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Category UUID */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Category deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Missing or invalid bearer */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Category not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    patch_admin_category: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Category UUID */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PatchAdminCategoryRequest"];
+            };
+        };
+        responses: {
+            /** @description Category updated */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CategoryResponse"];
+                };
+            };
+            /** @description Missing or invalid bearer */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Category not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Duplicate slug at same level */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Invalid input or cycle */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     list_admin_orders: {
         parameters: {
             query?: {
@@ -1508,7 +2222,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorBody"];
                 };
             };
-            /** @description Invalid status */
+            /** @description Invalid status or illegal transition */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -1544,6 +2258,497 @@ export interface operations {
             };
             /** @description Missing or invalid bearer */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    create_admin_product: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateAdminProductRequest"];
+            };
+        };
+        responses: {
+            /** @description Created product with variants */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductDetailResponse"];
+                };
+            };
+            /** @description Missing or invalid bearer */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Duplicate slug or SKU */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Validation error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    get_admin_product: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Product id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Product with variants */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductDetailResponse"];
+                };
+            };
+            /** @description Missing or invalid bearer */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unknown id */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    put_admin_product: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Product id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PatchAdminProductRequest"];
+            };
+        };
+        responses: {
+            /** @description Updated product with variants */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductDetailResponse"];
+                };
+            };
+            /** @description Missing or invalid bearer */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unknown product or variant id */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Duplicate slug or SKU */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Validation error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    delete_admin_product: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Product id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted product (matching cart lines removed; order line snapshots preserved) */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Missing or invalid bearer */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unknown id */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    patch_admin_product: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Product id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PatchAdminProductRequest"];
+            };
+        };
+        responses: {
+            /** @description Updated product with variants */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductDetailResponse"];
+                };
+            };
+            /** @description Missing or invalid bearer */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unknown product or variant id */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Duplicate slug or SKU */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Validation error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    create_admin_variant: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Product id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateAdminVariantRequest"];
+            };
+        };
+        responses: {
+            /** @description Created variant */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductVariantResponse"];
+                };
+            };
+            /** @description Missing or invalid bearer */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unknown product id */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Duplicate SKU */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Validation error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    put_admin_variant: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Product id */
+                id: string;
+                /** @description Variant id */
+                variant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateAdminVariantRequest"];
+            };
+        };
+        responses: {
+            /** @description Updated variant */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductVariantResponse"];
+                };
+            };
+            /** @description Missing or invalid bearer */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unknown product or variant id */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Duplicate SKU */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Validation error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    delete_admin_variant: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Product id */
+                id: string;
+                /** @description Variant id */
+                variant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted variant (matching cart lines removed; order line snapshots preserved) */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Missing or invalid bearer */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unknown product or variant id */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    patch_admin_variant: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Product id */
+                id: string;
+                /** @description Variant id */
+                variant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateAdminVariantRequest"];
+            };
+        };
+        responses: {
+            /** @description Updated variant */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductVariantResponse"];
+                };
+            };
+            /** @description Missing or invalid bearer */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unknown product or variant id */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Duplicate SKU */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Validation error */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };
