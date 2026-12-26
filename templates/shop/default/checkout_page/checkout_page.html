@@ -1,23 +1,112 @@
-<section aria-labelledby="checkout-heading">
-  <h1 id="checkout-heading" class="checkout__title">Order placed</h1>
+<section class="checkout" aria-labelledby="checkout-heading">
+  <ol class="checkout__steps" aria-label="Checkout progress">
+    <li class="checkout__step checkout__step--done">
+      <span class="checkout__step-num">✓</span>
+      <span>Cart</span>
+    </li>
+    <li class="checkout__step checkout__step--current">
+      <span class="checkout__step-num">2</span>
+      <span>Order placed</span>
+    </li>
+    <li class="checkout__step">
+      <span class="checkout__step-num">3</span>
+      <span>Payment (slot)</span>
+    </li>
+    <li class="checkout__step">
+      <span class="checkout__step-num">4</span>
+      <span>Shipping (slot)</span>
+    </li>
+  </ol>
 
   @if (missing) {
-  <div class="alert alert-warning" role="alert">
-    No order details in this session. Place a new order from the cart.
+  <div class="rs-empty">
+    <div class="rs-empty__icon" aria-hidden="true">
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="10"></circle>
+        <line x1="12" y1="8" x2="12" y2="12"></line>
+        <line x1="12" y1="16" x2="12.01" y2="16"></line>
+      </svg>
+    </div>
+    <h1 id="checkout-heading" class="rs-empty__title">No order in this session</h1>
+    <p class="rs-empty__copy">
+      Place a new order from your cart to view its confirmation details here.
+    </p>
+    <div class="rs-empty__actions">
+      <a class="rs-btn rs-btn--primary" [attr.href]="cartHref">Back to cart</a>
+      <a class="rs-btn rs-btn--secondary" [attr.href]="catalogHref">Browse catalog</a>
+    </div>
   </div>
-  <a class="btn btn-outline-secondary btn-sm" [attr.href]="cartHref"
-    >Back to cart</a
-  >
   } @else {
-  <div class="border rounded-2 bg-white p-3 mb-3">
-    <p class="mb-1">Order id: <code>{{ orderId }}</code></p>
-    <p class="mb-1">Number: <strong>{{ orderNumber }}</strong></p>
-    <p class="mb-1">State: {{ orderState }} · Payment: {{ paymentStatus }}</p>
-    <p class="mb-1">{{ lineSummary }}</p>
-    <p class="mb-0 fs-5">Total: <strong>{{ orderTotal }}</strong></p>
+  <div class="checkout__banner rs-card">
+    <div class="checkout__check" aria-hidden="true">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+        <polyline points="20 6 9 17 4 12"></polyline>
+      </svg>
+    </div>
+    <div>
+      <span class="rs-badge rs-badge--success">Order confirmed</span>
+      <h1 id="checkout-heading" class="checkout__title">Order {{ orderNumber }}</h1>
+      <p class="checkout__subtitle">
+        Thank you! Your order has been recorded with the Commerce API.
+      </p>
+    </div>
   </div>
-  <a class="btn btn-primary btn-sm" [attr.href]="catalogHref"
-    >Back to catalog</a
-  >
+
+  <div class="checkout__grid">
+    <div class="checkout__main rs-card">
+      <h2 class="checkout__card-title">Order details</h2>
+      <dl class="checkout__meta">
+        <div>
+          <dt>Order ID</dt>
+          <dd class="rs-mono">{{ orderId }}</dd>
+        </div>
+        <div>
+          <dt>Order number</dt>
+          <dd><strong>{{ orderNumber }}</strong></dd>
+        </div>
+        <div>
+          <dt>Fulfillment state</dt>
+          <dd><span class="rs-badge rs-badge--info">{{ orderState }}</span></dd>
+        </div>
+        <div>
+          <dt>Payment status</dt>
+          <dd><span class="rs-badge rs-badge--warn">{{ paymentStatus }}</span></dd>
+        </div>
+      </dl>
+
+      <div class="checkout__summary-box">
+        <div class="checkout__summary-label">Items summary</div>
+        <p class="checkout__summary-text">{{ lineSummary }}</p>
+      </div>
+
+      <div class="checkout__total-bar">
+        <span>Total</span>
+        <strong class="tabular-nums">{{ orderTotal }}</strong>
+      </div>
+    </div>
+
+    <aside class="checkout__slots" aria-label="Upcoming checkout sections">
+      <div class="checkout__slot" data-slot="shipping-address">
+        <h2 class="checkout__slot-title">Shipping &amp; address</h2>
+        <p class="checkout__slot-copy">
+          Customer address form and carrier selection attach here.
+        </p>
+      </div>
+      <div class="checkout__slot" data-slot="payment-method">
+        <h2 class="checkout__slot-title">Payment method</h2>
+        <p class="checkout__slot-copy">
+          Payment provider confirmation and webhook status attach here.
+        </p>
+      </div>
+      <div class="checkout__actions">
+        <a class="rs-btn rs-btn--primary rs-btn--block" [attr.href]="catalogHref">
+          Continue shopping
+        </a>
+        <a class="rs-btn rs-btn--secondary rs-btn--block" [attr.href]="cartHref">
+          Return to cart
+        </a>
+      </div>
+    </aside>
+  </div>
   }
 </section>

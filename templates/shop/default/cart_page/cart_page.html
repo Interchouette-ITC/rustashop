@@ -1,33 +1,142 @@
-<section aria-labelledby="cart-heading">
-  <h1 id="cart-heading" class="cart__title">Cart</h1>
-  <a [attr.href]="catalogHref">Continue shopping</a>
+<section class="cart" aria-labelledby="cart-heading">
+  <header class="cart__header">
+    <div>
+      <h1 id="cart-heading" class="cart__title">Your cart</h1>
+      <p class="cart__sub">Review your items before placing your order.</p>
+    </div>
+    <a [attr.href]="catalogHref" class="rs-btn rs-btn--secondary rs-btn--sm">
+      ← Continue shopping
+    </a>
+  </header>
 
   @if (hasError) {
-  <p role="alert">{{ errorMessage }}</p>
+  <div class="rs-alert rs-alert--error" role="alert">
+    <span>{{ errorMessage }}</span>
+  </div>
   }
 
   @if (loading) {
-  <p>Loading cart...</p>
+  <div class="cart__layout" aria-busy="true" aria-label="Loading cart">
+    <div class="cart__lines">
+      <div class="rs-skel" style="height: 6.2rem"></div>
+      <div class="rs-skel" style="height: 6.2rem"></div>
+    </div>
+    <div class="rs-skel" style="height: 15rem"></div>
+  </div>
   }
 
   @if (empty) {
-  <p>Your cart is empty.</p>
+  <div class="rs-empty">
+    <div class="rs-empty__icon" aria-hidden="true">
+      <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"></path>
+        <line x1="3" y1="6" x2="21" y2="6"></line>
+        <path d="M16 10a4 4 0 0 1-8 0"></path>
+      </svg>
+    </div>
+    <h2 class="rs-empty__title">Your cart is empty</h2>
+    <p class="rs-empty__copy">
+      Looks like you have not added any products yet. Browse the catalog to find something great.
+    </p>
+    <div class="rs-empty__actions">
+      <a [attr.href]="catalogHref" class="rs-btn rs-btn--primary">Explore catalog</a>
+    </div>
+  </div>
   }
 
   @if (hasLines) {
-  <ul>
-    @for (id of lineIds; track id) {
-    <li>
-      <span>{{ lineName(id) }}</span>
-      <span>{{ lineSku(id) }}</span>
-      <span>{{ lineQty(id) }}</span>
-      <span>{{ lineUnit(id) }}</span>
-      <span>{{ lineTotal(id) }}</span>
-      <button type="button" (click)="remove(id)">Remove</button>
-    </li>
-    }
-  </ul>
-  <p>Total: {{ cartTotal }}</p>
-  <button type="button" (click)="placeOrder()">Checkout</button>
+  <div class="cart__layout">
+    <ul class="cart__lines">
+      @for (id of lineIds; track id) {
+      <li class="cart__line rs-card">
+        <div [attr.class]="lineVisualClass(id)" aria-hidden="true">
+          <span class="cart__glyph">{{ lineMonogram(id) }}</span>
+        </div>
+
+        <div class="cart__line-info">
+          <div class="cart__line-head">
+            <h2 class="cart__line-name">{{ lineName(id) }}</h2>
+            <span class="cart__line-total tabular-nums">{{ lineTotal(id) }}</span>
+          </div>
+          <div class="cart__line-meta">
+            <span class="rs-badge rs-badge--neutral rs-mono">{{ lineSku(id) }}</span>
+            <span class="cart__line-unit tabular-nums">{{ lineUnit(id) }} each</span>
+          </div>
+          <div class="cart__line-actions">
+            <div class="rs-qty rs-qty--sm">
+              <button
+                type="button"
+                class="rs-qty__btn"
+                aria-label="Decrease quantity"
+                [disabled]="busy"
+                (click)="decrementLine(id)"
+              >
+                −
+              </button>
+              <input
+                type="number"
+                min="1"
+                class="rs-qty__input"
+                aria-label="Item quantity"
+                [value]="lineQty(id)"
+                [disabled]="busy"
+                (change)="setQuantity(id, $event)"
+              />
+              <button
+                type="button"
+                class="rs-qty__btn"
+                aria-label="Increase quantity"
+                [disabled]="busy"
+                (click)="incrementLine(id)"
+              >
+                +
+              </button>
+            </div>
+            <button
+              type="button"
+              class="rs-btn rs-btn--danger-ghost"
+              [disabled]="busy"
+              (click)="remove(id)"
+            >
+              Remove
+            </button>
+          </div>
+        </div>
+      </li>
+      }
+    </ul>
+
+    <aside class="cart__summary rs-card" aria-label="Order summary">
+      <h2 class="cart__summary-title">Order summary</h2>
+      <div class="cart__summary-row">
+        <span>Subtotal</span>
+        <strong class="tabular-nums">{{ cartTotal }}</strong>
+      </div>
+      <div class="cart__summary-row cart__summary-row--slot">
+        <span>Shipping</span>
+        <span>Configured in checkout</span>
+      </div>
+      <div class="cart__summary-row cart__summary-row--slot">
+        <span>Payment method</span>
+        <span>Provider slot</span>
+      </div>
+      <div class="cart__summary-divider"></div>
+      <div class="cart__summary-total">
+        <span>Total</span>
+        <strong class="tabular-nums">{{ cartTotal }}</strong>
+      </div>
+      <button
+        type="button"
+        class="rs-btn rs-btn--primary rs-btn--lg rs-btn--block"
+        [disabled]="checkoutDisabled"
+        (click)="placeOrder()"
+      >
+        Checkout
+      </button>
+      <p class="cart__summary-note">
+        Order creation is idempotent via the Commerce API.
+      </p>
+    </aside>
+  </div>
   }
 </section>

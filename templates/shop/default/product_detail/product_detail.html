@@ -1,32 +1,169 @@
-@if (hasError) {
-<p role="alert">{{ errorMessage }}</p>
-<a [attr.href]="catalogHref">Back to catalog</a>
-}
-
-@if (loading) {
-<p>Loading product...</p>
-}
-
-@if (hasProduct) {
-<p><a [attr.href]="catalogHref">Catalog</a> / {{ productName }}</p>
-<h1>{{ productName }}</h1>
-<p>{{ productSlug }}</p>
-@if (productDescription) {
-<p>{{ productDescription }}</p>
-}
-@if (notice) {
-<p>{{ notice }} <a [attr.href]="cartHref">View cart</a></p>
-}
-@if (emptyVariants) {
-<p>No variants available.</p>
-}
-@if (hasVariants) {
-<select [value]="selectedVariantId" (change)="setVariant($event)">
-  @for (id of variantIds; track id) {
-  <option [value]="id">{{ variantLabel(id) }}</option>
+<section class="detail" aria-label="Product details">
+  @if (hasError) {
+  <div class="rs-alert rs-alert--error" role="alert">
+    <div class="rs-alert__body">
+      <strong>Something went wrong.</strong>
+      <span>{{ errorMessage }}</span>
+    </div>
+    <a [attr.href]="catalogHref" class="rs-btn rs-btn--secondary rs-btn--sm">Back to catalog</a>
+  </div>
   }
-</select>
-<input type="number" min="1" [attr.value]="quantity" (change)="setQuantity($event)" />
-<button type="button" (click)="addToCart()" [disabled]="addDisabled">{{ addLabel }}</button>
-}
-}
+
+  @if (loading) {
+  <div class="detail__grid" aria-busy="true" aria-label="Loading product">
+    <div class="rs-skel detail__skel-media"></div>
+    <div class="detail__skel-info">
+      <div class="rs-skel" style="height: 1rem; width: 32%"></div>
+      <div class="rs-skel" style="height: 2.2rem; width: 78%"></div>
+      <div class="rs-skel" style="height: 1.75rem; width: 38%"></div>
+      <div class="rs-skel" style="height: 4.5rem; width: 100%"></div>
+      <div class="rs-skel" style="height: 3rem; width: 100%"></div>
+    </div>
+  </div>
+  }
+
+  @if (hasProduct) {
+  <nav class="detail__breadcrumb" aria-label="Breadcrumb">
+    <a [attr.href]="catalogHref">Catalog</a>
+    <span aria-hidden="true">/</span>
+    <span aria-current="page">{{ productName }}</span>
+  </nav>
+
+  @if (notice) {
+  <div class="rs-alert rs-alert--success" role="status" aria-live="polite">
+    <div class="rs-alert__body">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <polyline points="20 6 9 17 4 12"></polyline>
+      </svg>
+      <span><strong>{{ notice }}</strong></span>
+      <a [attr.href]="cartHref">View cart</a>
+    </div>
+  </div>
+  }
+
+  <div class="detail__grid">
+    <div class="detail__gallery">
+      <div [attr.class]="productVisualClass">
+        <span class="detail__glyph">{{ productMonogram }}</span>
+        <span class="detail__photo-slot">Product image slot</span>
+      </div>
+      <div class="detail__thumbs" aria-hidden="true">
+        <div class="detail__thumb detail__thumb--active">01</div>
+        <div class="detail__thumb">02</div>
+        <div class="detail__thumb">03</div>
+      </div>
+    </div>
+
+    <div class="detail__panel">
+      <div class="detail__meta">
+        <span class="rs-badge rs-badge--neutral rs-mono">{{ productSlug }}</span>
+        @if (hasVariants) {
+        <span [attr.class]="selectedStockBadgeClass">
+          <span class="rs-dot" aria-hidden="true"></span>
+          {{ selectedStockLabel }}
+        </span>
+        }
+      </div>
+
+      <h1 class="detail__title">{{ productName }}</h1>
+
+      @if (hasVariants) {
+      <div class="detail__price-row">
+        <span class="detail__price tabular-nums">{{ selectedPrice }}</span>
+        <span class="detail__tax-note">Tax &amp; shipping calculated at checkout</span>
+      </div>
+      }
+
+      @if (productDescription) {
+      <p class="detail__desc">{{ productDescription }}</p>
+      }
+
+      @if (emptyVariants) {
+      <div class="rs-card detail__empty-variants">
+        <strong>No variants available</strong>
+        <p>This product has no purchasable variants configured yet.</p>
+      </div>
+      }
+
+      @if (hasVariants) {
+      <div class="detail__form rs-card">
+        <div class="detail__field">
+          <label class="detail__label" for="rs-variant-select">Variant</label>
+          <select
+            id="rs-variant-select"
+            class="detail__select"
+            [value]="selectedVariantId"
+            (change)="setVariant($event)"
+          >
+            @for (id of variantIds; track id) {
+            <option [value]="id">{{ variantLabel(id) }}</option>
+            }
+          </select>
+        </div>
+
+        <div class="detail__buy-row">
+          <div class="detail__field">
+            <label class="detail__label" for="rs-detail-qty">Quantity</label>
+            <div class="rs-qty">
+              <button
+                type="button"
+                class="rs-qty__btn"
+                aria-label="Decrease quantity"
+                (click)="decrementQuantity()"
+              >
+                −
+              </button>
+              <input
+                id="rs-detail-qty"
+                type="number"
+                min="1"
+                class="rs-qty__input"
+                [value]="quantity"
+                (change)="setQuantity($event)"
+              />
+              <button
+                type="button"
+                class="rs-qty__btn"
+                aria-label="Increase quantity"
+                (click)="incrementQuantity()"
+              >
+                +
+              </button>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            class="rs-btn rs-btn--primary rs-btn--lg detail__add-btn"
+            (click)="addToCart()"
+            [disabled]="addDisabled"
+          >
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"></path>
+              <line x1="3" y1="6" x2="21" y2="6"></line>
+              <path d="M16 10a4 4 0 0 1-8 0"></path>
+            </svg>
+            <span>{{ addLabel }}</span>
+          </button>
+        </div>
+      </div>
+      }
+
+      <div class="detail__info-slots" aria-label="Service information">
+        <div class="detail__info-row">
+          <strong>Shipping &amp; delivery</strong>
+          <span>Carrier and cross-border rates slot</span>
+        </div>
+        <div class="detail__info-row">
+          <strong>Returns &amp; warranty</strong>
+          <span>Merchant return policy slot</span>
+        </div>
+        <div class="detail__info-row">
+          <strong>Payment options</strong>
+          <span>Configured during checkout setup</span>
+        </div>
+      </div>
+    </div>
+  </div>
+  }
+</section>

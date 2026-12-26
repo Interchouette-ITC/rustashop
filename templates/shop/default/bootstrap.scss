@@ -1,17 +1,5 @@
-// Bootstrap 5 via npm (CSS only). Template maps to brand tokens.
-// No CDN and no Bootstrap JS bundle - Angular owns interactivity.
+// Lightweight reboot stylesheet aligned to brand tokens (no CDN, no Bootstrap JS).
+// Shared storefront components use semantic CSS primitives from chrome.scss.
 
 @use 'tokens' as *;
-
-@use 'bootstrap/scss/bootstrap' with (
-  $primary: $rs-rust,
-  $secondary: $rs-ink,
-  $body-bg: $rs-paper,
-  $body-color: $rs-ink,
-  $link-color: $rs-rust-dark,
-  $border-color: $rs-line,
-  $font-family-sans-serif: var(--rs-font),
-  $border-radius: 0.35rem,
-  $enable-shadows: false,
-  $enable-gradients: false
-);
+@use 'bootstrap/scss/bootstrap-reboot';

@@ -1,36 +1,225 @@
-<section aria-labelledby="catalog-heading">
-  <header class="mb-4">
-    <h1 id="catalog-heading" class="catalog__title">Catalog</h1>
-    <p class="text-muted mb-0">Seeded demo products from the Commerce API.</p>
-  </header>
+<section class="catalog" aria-labelledby="catalog-heading">
+  <div class="hero">
+    <div class="hero__copy">
+      <span class="rs-badge rs-badge--accent hero__eyebrow">
+        <span class="rs-dot" aria-hidden="true"></span>
+        Default Storefront Theme
+      </span>
+      <h1 id="catalog-heading" class="hero__title">
+        Thoughtful goods, shipped across Europe.
+      </h1>
+      <p class="hero__subtitle">
+        Explore the live catalog, compare variants, and check out through a clean,
+        fast storefront built on the Commerce API.
+      </p>
+      <div class="hero__actions">
+        <a href="#catalog-grid" class="rs-btn rs-btn--primary rs-btn--lg">Browse catalog</a>
+        <a href="/discover" class="rs-btn rs-btn--secondary rs-btn--lg">AI Discover</a>
+      </div>
+    </div>
+
+    <div class="hero__visual" aria-hidden="true">
+      <div class="hero__orb hero__orb--one"></div>
+      <div class="hero__orb hero__orb--two"></div>
+      <div class="hero__stage">
+        <img
+          src="brand/seal-crab-128.png"
+          width="96"
+          height="96"
+          alt=""
+          class="hero__emblem"
+        />
+        <span class="hero__stage-title">rustashop</span>
+        <span class="hero__stage-sub">Modern commerce · Rust powered</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="trust-strip" aria-label="Store highlights">
+    <div class="trust-item">
+      <span class="trust-item__icon" aria-hidden="true">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="1" y="3" width="15" height="13"></rect>
+          <polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon>
+          <circle cx="5.5" cy="18.5" r="2.5"></circle>
+          <circle cx="18.5" cy="18.5" r="2.5"></circle>
+        </svg>
+      </span>
+      <div>
+        <div class="trust-item__title">European delivery</div>
+        <div class="trust-item__sub">Carrier &amp; shipping rate slot</div>
+      </div>
+    </div>
+
+    <div class="trust-item">
+      <span class="trust-item__icon" aria-hidden="true">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+        </svg>
+      </span>
+      <div>
+        <div class="trust-item__title">Secure checkout</div>
+        <div class="trust-item__sub">Idempotent order placement</div>
+      </div>
+    </div>
+
+    <div class="trust-item">
+      <span class="trust-item__icon" aria-hidden="true">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="10"></circle>
+          <line x1="2" y1="12" x2="22" y2="12"></line>
+          <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path>
+        </svg>
+      </span>
+      <div>
+        <div class="trust-item__title">Multi-language ready</div>
+        <div class="trust-item__sub">EUR pricing · Locale slot</div>
+      </div>
+    </div>
+  </div>
+
+  <div id="catalog-grid" class="catalog__toolbar">
+    <div class="catalog__toolbar-left">
+      <h2 class="catalog__title">Catalog</h2>
+      <span class="rs-badge rs-badge--neutral tabular-nums">{{ productCountLabel }}</span>
+      @if (hasSearch) {
+      <button type="button" class="catalog__filter-chip" (click)="clearSearch()">
+        <span>Search: "{{ searchQuery }}"</span>
+        <span aria-hidden="true">×</span>
+      </button>
+      }
+    </div>
+
+    <div class="catalog__toolbar-right">
+      <span class="rs-badge rs-badge--neutral" data-slot="category-filter">All products</span>
+      <label class="visually-hidden" for="rs-catalog-sort">Sort products</label>
+      <select
+        id="rs-catalog-sort"
+        class="catalog__sort"
+        [value]="sortOrder"
+        (change)="setSort($event)"
+      >
+        <option value="featured">Sort: Featured</option>
+        <option value="name-asc">Sort: Name A–Z</option>
+        <option value="name-desc">Sort: Name Z–A</option>
+      </select>
+    </div>
+  </div>
 
   @if (hasError) {
-  <div class="alert alert-warning" role="alert">{{ errorMessage }}</div>
+  <div class="rs-alert rs-alert--error" role="alert">
+    <div class="rs-alert__body">
+      <strong>Unable to load catalog.</strong>
+      <span>{{ errorMessage }}</span>
+    </div>
+    <button type="button" class="rs-btn rs-btn--secondary rs-btn--sm" (click)="reload()">
+      Retry
+    </button>
+  </div>
   }
 
   @if (loading) {
-  <p class="text-muted">Loading products...</p>
+  <div class="catalog__grid" aria-busy="true" aria-label="Loading products">
+    <div class="catalog__skel-card">
+      <div class="rs-skel catalog__skel-media"></div>
+      <div class="catalog__skel-body">
+        <div class="rs-skel" style="height: 1.15rem; width: 72%"></div>
+        <div class="rs-skel" style="height: 0.85rem; width: 42%"></div>
+        <div class="rs-skel" style="height: 0.9rem; width: 92%"></div>
+      </div>
+    </div>
+    <div class="catalog__skel-card">
+      <div class="rs-skel catalog__skel-media"></div>
+      <div class="catalog__skel-body">
+        <div class="rs-skel" style="height: 1.15rem; width: 64%"></div>
+        <div class="rs-skel" style="height: 0.85rem; width: 38%"></div>
+        <div class="rs-skel" style="height: 0.9rem; width: 88%"></div>
+      </div>
+    </div>
+    <div class="catalog__skel-card">
+      <div class="rs-skel catalog__skel-media"></div>
+      <div class="catalog__skel-body">
+        <div class="rs-skel" style="height: 1.15rem; width: 78%"></div>
+        <div class="rs-skel" style="height: 0.85rem; width: 48%"></div>
+        <div class="rs-skel" style="height: 0.9rem; width: 84%"></div>
+      </div>
+    </div>
+  </div>
   }
 
   @if (empty) {
-  <p class="text-muted">No products yet. Migrate and seed the database, then refresh.</p>
+  <div class="rs-empty">
+    <div class="rs-empty__icon" aria-hidden="true">
+      <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path>
+        <polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline>
+        <line x1="12" y1="22.08" x2="12" y2="12"></line>
+      </svg>
+    </div>
+    <h3 class="rs-empty__title">Your storefront is ready</h3>
+    <p class="rs-empty__copy">
+      No products are published yet. Once you add items in the admin back-office,
+      they will appear right here in your catalog.
+    </p>
+    <div class="rs-empty__pills">
+      <span class="rs-badge rs-badge--neutral">Multi-language ready</span>
+      <span class="rs-badge rs-badge--neutral">Dark &amp; light theme</span>
+      <span class="rs-badge rs-badge--neutral">Responsive grid</span>
+    </div>
+    <div class="rs-empty__actions">
+      <button type="button" class="rs-btn rs-btn--primary" (click)="reload()">
+        Refresh catalog
+      </button>
+      <a href="/discover" class="rs-btn rs-btn--secondary">Open Discover</a>
+    </div>
+  </div>
+  }
+
+  @if (emptySearch) {
+  <div class="rs-empty">
+    <div class="rs-empty__icon" aria-hidden="true">
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="11" cy="11" r="8"></circle>
+        <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+      </svg>
+    </div>
+    <h3 class="rs-empty__title">No matching products</h3>
+    <p class="rs-empty__copy">
+      No products matched "{{ searchQuery }}". Try another keyword or clear the search filter.
+    </p>
+    <div class="rs-empty__actions">
+      <button type="button" class="rs-btn rs-btn--primary" (click)="clearSearch()">
+        Clear search
+      </button>
+    </div>
+  </div>
   }
 
   @if (hasProducts) {
-  <div class="row g-3">
+  <div class="catalog__grid">
     @for (id of productIds; track id) {
-    <div class="col-12 col-md-6 col-lg-4">
-      <article class="product-card">
-        <h2 class="product-card__title">
-          <a class="product-card__link" [attr.href]="detailHref(id)">{{ productName(id) }}</a>
-        </h2>
-        <p class="product-card__slug">{{ productSlug(id) }}</p>
+    <article class="catalog-card">
+      <a [attr.href]="detailHref(id)" class="catalog-card__media" tabindex="-1" aria-hidden="true">
+        <div [attr.class]="productVisualClass(id)">
+          <span class="rs-visual__glyph">{{ productMonogram(id) }}</span>
+        </div>
+      </a>
+      <div class="catalog-card__body">
+        <div class="catalog-card__slug rs-mono">{{ productSlug(id) }}</div>
+        <h3 class="catalog-card__title">
+          <a class="catalog-card__link" [attr.href]="detailHref(id)">{{ productName(id) }}</a>
+        </h3>
         @if (productDescription(id)) {
-        <p class="product-card__desc">{{ productDescription(id) }}</p>
+        <p class="catalog-card__desc">{{ productDescription(id) }}</p>
         }
-        <a class="product-card__cta" [attr.href]="detailHref(id)">View</a>
-      </article>
-    </div>
+        <div class="catalog-card__foot">
+          <a class="catalog-card__cta" [attr.href]="detailHref(id)">
+            <span>View product</span>
+            <span class="catalog-card__arrow" aria-hidden="true">→</span>
+          </a>
+        </div>
+      </div>
+    </article>
     }
   </div>
   }

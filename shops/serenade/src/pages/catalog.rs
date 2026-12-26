@@ -6,6 +6,7 @@ use rangular::host::{Host, HostError, Value};
 
 use crate::api::{self, Product};
 use crate::head::HeadCtx;
+use crate::visual::{product_monogram, product_visual_class};
 
 include!(concat!(env!("OUT_DIR"), "/rangular/product_list_view.rs"));
 
@@ -62,7 +63,11 @@ impl ProductListHost {
     }
 
     fn product_field(&self, id: &str, field: fn(&Product) -> String) -> Value {
-        Value::Str(self.by_id().get(id).map_or_default(|product| field(product)))
+        Value::Str(
+            self.by_id()
+                .get(id)
+                .map_or_default(|product| field(product)),
+        )
     }
 }
 
@@ -76,6 +81,15 @@ impl Host for ProductListHost {
                 !self.loading && self.error.is_none() && self.products.is_empty(),
             )),
             "hasProducts" => Some(Value::Bool(!self.products.is_empty())),
+            "hasSearch" => Some(Value::Bool(false)),
+            "searchQuery" => Some(Value::Str(String::new())),
+            "sortOrder" => Some(Value::Str("featured".to_owned())),
+            "emptySearch" => Some(Value::Bool(false)),
+            "productCountLabel" => Some(Value::Str(if self.products.len() == 1 {
+                "1 product".to_owned()
+            } else {
+                format!("{} products", self.products.len())
+            })),
             "productIds" => Some(Value::List(
                 self.products
                     .iter()
@@ -95,6 +109,16 @@ impl Host for ProductListHost {
             "productDescription" => self.product_field(id, |product| {
                 product.description.clone().unwrap_or_default()
             }),
+            "productMonogram" => self.product_field(id, |product| product_monogram(&product.name)),
+            "productVisualClass" => self.product_field(id, |product| {
+                let seed = if product.slug.is_empty() {
+                    &product.name
+                } else {
+                    &product.slug
+                };
+                product_visual_class(seed)
+            }),
+            "reload" | "clearSearch" | "setSort" => Value::Unit,
             _ => return Err(HostError::UnknownMember(name.to_owned())),
         })
     }

@@ -1,10 +1,22 @@
 <article class="product-card">
-  <h2 class="product-card__title">
-    <a class="product-card__link" [attr.href]="detailHref">{{ name }}</a>
-  </h2>
-  <p class="product-card__slug">{{ slug }}</p>
-  @if (description) {
-  <p class="product-card__desc">{{ description }}</p>
-  }
-  <a class="product-card__cta" [attr.href]="detailHref">View</a>
+  <a [attr.href]="detailHref" class="product-card__media" tabindex="-1" aria-hidden="true">
+    <div class="rs-visual rs-visual--tone-0">
+      <span class="rs-visual__glyph">{{ monogram }}</span>
+    </div>
+  </a>
+  <div class="product-card__body">
+    <p class="product-card__slug rs-mono">{{ slug }}</p>
+    <h2 class="product-card__title">
+      <a class="product-card__link" [attr.href]="detailHref">{{ name }}</a>
+    </h2>
+    @if (description) {
+    <p class="product-card__desc">{{ description }}</p>
+    }
+    <div class="product-card__foot">
+      <a class="product-card__cta" [attr.href]="detailHref">
+        <span>View product</span>
+        <span aria-hidden="true">→</span>
+      </a>
+    </div>
+  </div>
 </article>
