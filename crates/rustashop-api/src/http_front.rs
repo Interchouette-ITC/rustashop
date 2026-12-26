@@ -2646,11 +2646,11 @@ mod tests {
             return;
         };
         let pool = PgPoolOptions::new()
-            .max_connections(2)
+            .max_connections(1)
             .connect(&url)
             .await
             .expect("connect");
-        sqlx::query("SELECT pg_advisory_lock(991_201)")
+        sqlx::query("SELECT pg_advisory_lock(874_521)")
             .execute(&pool)
             .await
             .expect("lock");
@@ -2724,7 +2724,7 @@ mod tests {
             200
         );
         assert_admin_catalog_crud_flow(&cfg, &input_ok).await;
-        sqlx::query("SELECT pg_advisory_unlock(991_201)")
+        sqlx::query("SELECT pg_advisory_unlock(874_521)")
             .execute(&pool)
             .await
             .expect("unlock");
