@@ -13,3 +13,7 @@ assets
 .github
 openapi
 *.md
+
+# Build outputs not needed in images (shops/angular/dist is copied by Dockerfile.web)
+**/target
+**/node_modules

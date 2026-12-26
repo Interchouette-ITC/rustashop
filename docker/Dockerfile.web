@@ -1,0 +1,10 @@
+# Storefront image: nginx serving the built Angular shop (shops/angular).
+# Build the shop first, from the repository root:
+#   npm ci --prefix shops/angular && npm run build --prefix shops/angular
+#   docker build -f docker/Dockerfile.web -t interchouette/rustashop-web:<tag> .
+FROM nginx:alpine
+
+COPY docker/nginx-web.conf /etc/nginx/conf.d/default.conf
+COPY shops/angular/dist/shop-angular/browser /usr/share/nginx/html
+
+EXPOSE 8080
