@@ -3043,6 +3043,51 @@ mod tests {
     }
 
     #[cfg(feature = "persist-sqlx")]
+    async fn assert_media_routes_without_id_are_404(
+        cfg: &CommerceFrontConfig,
+        input_no_id: &DispatchInput<'_>,
+    ) {
+        for route in [LIST_PRODUCT_MEDIA_ROUTE, GET_MEDIA_ROUTE] {
+            assert_eq!(
+                dispatch_route(
+                    route,
+                    cfg,
+                    DispatchInput {
+                        slug: None,
+                        query: None,
+                        id: None,
+                        line_id: None,
+                        variant_id: None,
+                        body: b"{}",
+                        idempotency: None,
+                        bearer: Some("tok"),
+                        client_key: "anon",
+                        media_id: None,
+                        content_type: None,
+                    },
+                )
+                .await
+                .status(),
+                404
+            );
+        }
+        for route in [
+            LIST_ADMIN_PRODUCT_MEDIA_ROUTE,
+            UPLOAD_ADMIN_PRODUCT_MEDIA_ROUTE,
+            REORDER_ADMIN_PRODUCT_MEDIA_ROUTE,
+            PATCH_ADMIN_PRODUCT_MEDIA_ROUTE,
+            DELETE_ADMIN_PRODUCT_MEDIA_ROUTE,
+        ] {
+            assert_eq!(
+                dispatch_admin_media_route(route, cfg, input_no_id)
+                    .await
+                    .status(),
+                404
+            );
+        }
+    }
+
+    #[cfg(feature = "persist-sqlx")]
     #[tokio::test]
     async fn dispatch_admin_catalog_crud_happy_path_and_missing_ids() {
         use rustashop_persist_sqlx::{SqlxCatalogRepository, migrate, seed_catalog};
@@ -3131,6 +3176,7 @@ mod tests {
             200
         );
         assert_admin_catalog_crud_flow(&cfg, &input_ok).await;
+        assert_media_routes_without_id_are_404(&cfg, &input_no_id).await;
         sqlx::query("SELECT pg_advisory_unlock(874_521)")
             .execute(&pool)
             .await

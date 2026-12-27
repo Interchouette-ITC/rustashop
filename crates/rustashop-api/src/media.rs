@@ -55,7 +55,7 @@ impl MediaStore {
         Self { root }
     }
 
-    /// Store configured by [`MEDIA_DIR_ENV`].
+    /// Store configured by `MEDIA_DIR_ENV` (`RUSTASHOP_MEDIA_DIR`).
     #[must_use]
     pub fn from_env() -> Self {
         Self::new(media_dir_from_env())

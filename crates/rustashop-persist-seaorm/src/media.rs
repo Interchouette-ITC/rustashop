@@ -371,7 +371,7 @@ impl SeaOrmCatalogRepository {
     /// # Errors
     ///
     /// Never fails; kept async and fallible to mirror the `SQLx` adapter.
-    #[allow(clippy::unused_async)]
+    #[allow(clippy::unused_async, clippy::unused_async_trait_impl)]
     pub async fn new_media_id(&self) -> Result<String, PersistenceError> {
         Ok(Uuid::new_v4().to_string())
     }
