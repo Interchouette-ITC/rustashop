@@ -105,7 +105,10 @@ pub fn validate_alt_text(alt: Option<&str>) -> Result<Option<String>, String> {
 /// Picks the cover image, falling back to the first image in display order.
 #[must_use]
 pub fn cover_media(items: &[ProductMedia]) -> Option<&ProductMedia> {
-    items.iter().find(|item| item.is_cover).or_else(|| items.first())
+    items
+        .iter()
+        .find(|item| item.is_cover)
+        .or_else(|| items.first())
 }
 
 #[cfg(test)]
@@ -127,11 +130,20 @@ mod tests {
 
     #[test]
     fn detects_supported_magic_bytes() {
-        assert_eq!(detect_image_mime(&[0xFF, 0xD8, 0xFF, 0xE0]), Some("image/jpeg"));
-        assert_eq!(detect_image_mime(b"\x89PNG\r\n\x1a\n...."), Some("image/png"));
+        assert_eq!(
+            detect_image_mime(&[0xFF, 0xD8, 0xFF, 0xE0]),
+            Some("image/jpeg")
+        );
+        assert_eq!(
+            detect_image_mime(b"\x89PNG\r\n\x1a\n...."),
+            Some("image/png")
+        );
         assert_eq!(detect_image_mime(b"GIF89a.."), Some("image/gif"));
         assert_eq!(detect_image_mime(b"GIF87a.."), Some("image/gif"));
-        assert_eq!(detect_image_mime(b"RIFF\0\0\0\0WEBPVP8 "), Some("image/webp"));
+        assert_eq!(
+            detect_image_mime(b"RIFF\0\0\0\0WEBPVP8 "),
+            Some("image/webp")
+        );
         assert_eq!(detect_image_mime(b"RIFF\0\0\0\0WAVEfmt "), None);
         assert_eq!(detect_image_mime(b"RIFF"), None);
         assert_eq!(detect_image_mime(b"<svg></svg>"), None);
@@ -150,7 +162,10 @@ mod tests {
     fn validates_alt_text() {
         assert_eq!(validate_alt_text(None), Ok(None));
         assert_eq!(validate_alt_text(Some("   ")), Ok(None));
-        assert_eq!(validate_alt_text(Some(" Front ")), Ok(Some("Front".to_owned())));
+        assert_eq!(
+            validate_alt_text(Some(" Front ")),
+            Ok(Some("Front".to_owned()))
+        );
         assert!(validate_alt_text(Some(&"x".repeat(MEDIA_ALT_MAX_CHARS + 1))).is_err());
     }
 

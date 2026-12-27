@@ -128,7 +128,9 @@ fn find_bytes(haystack: &[u8], needle: &[u8]) -> Option<usize> {
     if needle.is_empty() || haystack.len() < needle.len() {
         return None;
     }
-    haystack.windows(needle.len()).position(|window| window == needle)
+    haystack
+        .windows(needle.len())
+        .position(|window| window == needle)
 }
 
 /// Extracts the boundary from a `multipart/form-data` content type.
@@ -306,9 +308,10 @@ fn unprocessable(message: impl Into<String>) -> Response {
 }
 
 fn invalidate(cache: Option<&CatalogCache>) {
-    if let Some(cache) = cache {
-        let _ = cache.invalidate_catalog();
-    }
+    let Some(cache) = cache else {
+        return;
+    };
+    let _ = cache.invalidate_catalog();
 }
 
 /// Groups images by product id, preserving order.
@@ -328,7 +331,10 @@ pub fn group_media_by_product(
 }
 
 /// `GET /v1/products/{id}/media`: public list of a product's images.
-pub async fn list_product_media_response(catalog: &CatalogRepository, product_id: &str) -> Response {
+pub async fn list_product_media_response(
+    catalog: &CatalogRepository,
+    product_id: &str,
+) -> Response {
     if let Err(error) = ensure_request_param(product_id) {
         return api_error_json_response(&error);
     }
@@ -425,7 +431,10 @@ pub async fn upload_product_media_response(
         .find(|part| part.name == "is_cover")
         .is_some_and(|part| {
             matches!(
-                String::from_utf8_lossy(&part.data).trim().to_ascii_lowercase().as_str(),
+                String::from_utf8_lossy(&part.data)
+                    .trim()
+                    .to_ascii_lowercase()
+                    .as_str(),
                 "true" | "1" | "yes" | "on"
             )
         });
@@ -493,7 +502,10 @@ pub async fn patch_product_media_response(
         alt_text,
         is_cover: request.is_cover,
     };
-    match catalog.update_product_media(product_id, media_id, &update).await {
+    match catalog
+        .update_product_media(product_id, media_id, &update)
+        .await
+    {
         Ok(media) => {
             invalidate(cache);
             json_response(200, &ProductMediaResponse::from(media))
@@ -520,7 +532,10 @@ pub async fn reorder_product_media_response(
     let Ok(request) = serde_json::from_slice::<ReorderProductMediaRequest>(body) else {
         return unprocessable("invalid JSON body");
     };
-    match catalog.reorder_product_media(product_id, &request.ids).await {
+    match catalog
+        .reorder_product_media(product_id, &request.ids)
+        .await
+    {
         Ok(items) => {
             invalidate(cache);
             json_response(200, &ProductMediaListResponse::from_items(items))
@@ -688,6 +703,11 @@ mod tests {
     use super::*;
 
     #[test]
+    fn invalidate_without_cache_is_a_noop() {
+        invalidate(None);
+    }
+
+    #[test]
     fn openapi_stubs_are_callable() {
         list_product_media();
         get_media();
@@ -736,7 +756,11 @@ mod tests {
         std::fs::write(&file_root, b"x").expect("write file");
         let store = MediaStore::from_env();
         let _ = store.root();
-        assert!(MediaStore::new(file_root.clone()).write("a.png", b"x").is_err());
+        assert!(
+            MediaStore::new(file_root.clone())
+                .write("a.png", b"x")
+                .is_err()
+        );
         let _ = std::fs::remove_file(&file_root);
     }
 
@@ -759,7 +783,13 @@ mod tests {
         assert!(parse_multipart("b", b"nothing").is_err());
         assert!(parse_multipart("b", b"--bXYZ").is_err());
         assert!(parse_multipart("b", b"--b\r\nno header end").is_err());
-        assert!(parse_multipart("b", b"--b\r\nContent-Disposition: form-data; name=\"a\"\r\n\r\nunterminated").is_err());
+        assert!(
+            parse_multipart(
+                "b",
+                b"--b\r\nContent-Disposition: form-data; name=\"a\"\r\n\r\nunterminated"
+            )
+            .is_err()
+        );
         let body = b"preamble\r\n--b\r\nContent-Disposition: form-data; name=\"file\"; filename=\"a.png\"\r\nContent-Type: image/png\r\nX-Other: 1\r\nnocolon\r\n\r\nDATA\r\n--b\r\nContent-Disposition: form-data\r\n\r\n\r\n--b--\r\n";
         let parts = parse_multipart("b", body).expect("parts");
         assert_eq!(parts.len(), 2);
@@ -771,5 +801,103 @@ mod tests {
         assert_eq!(disposition_attr("form-data; name=x", "filename"), None);
         let grouped = group_media_by_product(Vec::new());
         assert!(grouped.is_empty());
+    }
+
+    #[actix_web::test]
+    async fn media_handlers_reject_bad_auth_and_unsafe_params_directly() {
+        let auth = crate::AdminAuthConfig::from_token("unit-token");
+        let dir = temp_dir("direct");
+        let store = MediaStore::new(dir.clone());
+        let nul = "a\0b";
+        let catalog = rustashop_persist::catalog_from_env()
+            .await
+            .expect("catalog");
+        let id = "22222222-2222-2222-2222-222222222221";
+
+        if std::env::var("DATABASE_URL").is_err() {
+            eprintln!("skip: DATABASE_URL is not set");
+            return;
+        }
+        #[cfg(feature = "persist-sqlx")]
+        let url = std::env::var("DATABASE_URL").unwrap_or_default();
+
+        assert!((400..500).contains(&list_product_media_response(&catalog, nul).await.status()));
+        assert!((400..500).contains(&serve_media_response(&catalog, &store, nul).await.status()));
+        let png = b"\x89PNG\r\n\x1a\n".as_slice();
+        for status in [
+            upload_product_media_response(&auth, None, &catalog, &store, id, None, png, None)
+                .await
+                .status(),
+            patch_product_media_response(&auth, Some("wrong"), &catalog, id, id, b"{}", None)
+                .await
+                .status(),
+            reorder_product_media_response(&auth, None, &catalog, id, b"{}", None)
+                .await
+                .status(),
+            delete_product_media_response(&auth, None, &catalog, &store, id, id, None)
+                .await
+                .status(),
+        ] {
+            assert_eq!(status, 401);
+        }
+        let bearer = Some("unit-token");
+        for status in [
+            upload_product_media_response(&auth, bearer, &catalog, &store, nul, None, png, None)
+                .await
+                .status(),
+            patch_product_media_response(&auth, bearer, &catalog, nul, id, b"{}", None)
+                .await
+                .status(),
+            patch_product_media_response(&auth, bearer, &catalog, id, nul, b"{}", None)
+                .await
+                .status(),
+            reorder_product_media_response(&auth, bearer, &catalog, nul, b"{}", None)
+                .await
+                .status(),
+            delete_product_media_response(&auth, bearer, &catalog, &store, nul, id, None)
+                .await
+                .status(),
+            delete_product_media_response(&auth, bearer, &catalog, &store, id, nul, None)
+                .await
+                .status(),
+        ] {
+            assert!((400..500).contains(&status), "{status}");
+        }
+
+        // A closed SQLx pool makes media id generation fail.
+        #[cfg(feature = "persist-sqlx")]
+        {
+            let pool = sqlx::postgres::PgPoolOptions::new()
+                .max_connections(1)
+                .connect(&url)
+                .await
+                .expect("connect");
+            pool.close().await;
+            let closed = rustashop_persist_sqlx::SqlxCatalogRepository::new(pool);
+            let body = {
+                let boundary = "unit";
+                let mut body = Vec::new();
+                body.extend_from_slice(
+                    format!("--{boundary}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"a.png\"\r\n\r\n").as_bytes(),
+                );
+                body.extend_from_slice(png);
+                body.extend_from_slice(format!("\r\n--{boundary}--\r\n").as_bytes());
+                body
+            };
+            let status = upload_product_media_response(
+                &auth,
+                bearer,
+                &closed,
+                &store,
+                id,
+                Some("multipart/form-data; boundary=unit"),
+                &body,
+                None,
+            )
+            .await
+            .status();
+            assert_eq!(status, 500);
+        }
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

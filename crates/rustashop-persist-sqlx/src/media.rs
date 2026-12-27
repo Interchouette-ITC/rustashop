@@ -74,12 +74,13 @@ fn invalid_reorder() -> PersistenceError {
 
 impl SqlxCatalogRepository {
     async fn ensure_product_exists(&self, product_id: &str) -> Result<(), PersistenceError> {
-        let exists =
-            sqlx::query_scalar::<_, bool>("SELECT EXISTS(SELECT 1 FROM product WHERE id = $1::uuid)")
-                .bind(product_id)
-                .fetch_one(&self.pool)
-                .await
-                .map_err(|error| map_db_error(&error))?;
+        let exists = sqlx::query_scalar::<_, bool>(
+            "SELECT EXISTS(SELECT 1 FROM product WHERE id = $1::uuid)",
+        )
+        .bind(product_id)
+        .fetch_one(&self.pool)
+        .await
+        .map_err(|error| map_db_error(&error))?;
         if exists {
             Ok(())
         } else {
@@ -132,7 +133,10 @@ impl SqlxCatalogRepository {
     /// # Errors
     ///
     /// Returns [`PersistenceError`] on query failure.
-    pub async fn find_media(&self, media_id: &str) -> Result<Option<ProductMedia>, PersistenceError> {
+    pub async fn find_media(
+        &self,
+        media_id: &str,
+    ) -> Result<Option<ProductMedia>, PersistenceError> {
         let sql = "SELECT id::text AS id, product_id::text AS product_id, storage_key, mime_type, byte_size, alt_text, position, is_cover FROM product_media WHERE id = $1::uuid";
         let row = sqlx::query_as::<_, MediaRow>(sql)
             .bind(media_id)

@@ -1,9 +1,9 @@
 //! `SQLx` persistence: versioned SQL migrations, queries, and catalog repositories.
 
 pub mod cart;
-pub mod media;
 pub mod catalog;
 pub mod checkout;
+pub mod media;
 pub mod orders;
 pub mod param;
 pub mod raw_sql;

@@ -65,8 +65,12 @@ async fn exclusive_seeded_catalog() -> CatalogRepository {
         .execute(&pool)
         .await
         .expect("create schema");
-    rustashop_persist_sqlx::migrate(&pool).await.expect("migrate");
-    rustashop_persist_sqlx::seed_catalog(&pool).await.expect("seed");
+    rustashop_persist_sqlx::migrate(&pool)
+        .await
+        .expect("migrate");
+    rustashop_persist_sqlx::seed_catalog(&pool)
+        .await
+        .expect("seed");
     CatalogRepository::new(pool)
 }
 
@@ -81,8 +85,12 @@ async fn exclusive_seeded_catalog() -> CatalogRepository {
     db.execute_unprepared("DROP SCHEMA public CASCADE; CREATE SCHEMA public")
         .await
         .expect("reset schema");
-    rustashop_persist_seaorm::migrate(&db).await.expect("migrate");
-    rustashop_persist_seaorm::seed_catalog(&db).await.expect("seed");
+    rustashop_persist_seaorm::migrate(&db)
+        .await
+        .expect("migrate");
+    rustashop_persist_seaorm::seed_catalog(&db)
+        .await
+        .expect("seed");
     CatalogRepository::new(db)
 }
 
@@ -161,14 +169,16 @@ async fn media_upload_list_serve_reorder_patch_delete() {
     assert!(!second.is_cover);
     assert_eq!(second.position, 1);
 
-    let served = test::call_service(
-        &app,
-        test::TestRequest::get().uri(&first.url).to_request(),
-    )
-    .await;
+    let served =
+        test::call_service(&app, test::TestRequest::get().uri(&first.url).to_request()).await;
     assert_eq!(served.status(), 200);
     assert_eq!(
-        served.headers().get("content-type").unwrap().to_str().unwrap(),
+        served
+            .headers()
+            .get("content-type")
+            .unwrap()
+            .to_str()
+            .unwrap(),
         "image/png"
     );
     let bytes = test::read_body(served).await;
@@ -184,11 +194,20 @@ async fn media_upload_list_serve_reorder_patch_delete() {
     let detail: ProductDetailResponse = test::read_body_json(detail).await;
     assert_eq!(detail.images.len(), 2);
 
-    let list = test::call_service(&app, test::TestRequest::get().uri("/v1/products").to_request()).await;
+    let list = test::call_service(
+        &app,
+        test::TestRequest::get().uri("/v1/products").to_request(),
+    )
+    .await;
     let list: ProductListResponse = test::read_body_json(list).await;
     let hoodie = list.items.iter().find(|p| p.id == HOODIE).expect("hoodie");
     assert_eq!(hoodie.images.len(), 2);
-    assert!(list.items.iter().filter(|p| p.id != HOODIE).all(|p| p.images.is_empty()));
+    assert!(
+        list.items
+            .iter()
+            .filter(|p| p.id != HOODIE)
+            .all(|p| p.images.is_empty())
+    );
 
     let admin_list = test::call_service(
         &app,
@@ -200,7 +219,13 @@ async fn media_upload_list_serve_reorder_patch_delete() {
     .await;
     let admin_list: ProductListResponse = test::read_body_json(admin_list).await;
     assert_eq!(
-        admin_list.items.iter().find(|p| p.id == HOODIE).expect("hoodie").images.len(),
+        admin_list
+            .items
+            .iter()
+            .find(|p| p.id == HOODIE)
+            .expect("hoodie")
+            .images
+            .len(),
         2
     );
     let admin_detail = test::call_service(
@@ -285,7 +310,8 @@ async fn media_upload_list_serve_reorder_patch_delete() {
     )
     .await;
     assert_eq!(deleted.status(), 204);
-    let gone = test::call_service(&app, test::TestRequest::get().uri(&second.url).to_request()).await;
+    let gone =
+        test::call_service(&app, test::TestRequest::get().uri(&second.url).to_request()).await;
     assert_eq!(gone.status(), 404);
     let remaining = test::call_service(
         &app,
@@ -318,7 +344,8 @@ async fn media_upload_list_serve_reorder_patch_delete() {
     )
     .await;
     assert_eq!(deleted.status(), 204);
-    let gone = test::call_service(&app, test::TestRequest::get().uri(&first.url).to_request()).await;
+    let gone =
+        test::call_service(&app, test::TestRequest::get().uri(&first.url).to_request()).await;
     assert_eq!(gone.status(), 404);
     assert_eq!(std::fs::read_dir(&dir).map_or(0, Iterator::count), 0);
     let _ = std::fs::remove_dir_all(&dir);
@@ -359,7 +386,11 @@ async fn media_upload_validation_errors() {
     assert_eq!(resp.status(), 422);
 
     // Malformed multipart.
-    let resp = test::call_service(&app, upload_request!(HOODIE, b"--rustashop\r\noops".to_vec())).await;
+    let resp = test::call_service(
+        &app,
+        upload_request!(HOODIE, b"--rustashop\r\noops".to_vec()),
+    )
+    .await;
     assert_eq!(resp.status(), 422);
 
     // Missing file field.
@@ -373,7 +404,14 @@ async fn media_upload_validation_errors() {
     assert_eq!(resp.status(), 422);
 
     // Unsupported type (SVG is rejected).
-    let body = multipart(&[("file", Some("x.svg"), b"<svg xmlns=\"http://www.w3.org/2000/svg\"></svg>")], "rustashop");
+    let body = multipart(
+        &[(
+            "file",
+            Some("x.svg"),
+            b"<svg xmlns=\"http://www.w3.org/2000/svg\"></svg>",
+        )],
+        "rustashop",
+    );
     let resp = test::call_service(&app, upload_request!(HOODIE, body)).await;
     assert_eq!(resp.status(), 422);
 
@@ -386,12 +424,21 @@ async fn media_upload_validation_errors() {
 
     // Alt text too long.
     let long = "x".repeat(300);
-    let body = multipart(&[("file", Some("a.png"), PNG), ("alt_text", None, long.as_bytes())], "rustashop");
+    let body = multipart(
+        &[
+            ("file", Some("a.png"), PNG),
+            ("alt_text", None, long.as_bytes()),
+        ],
+        "rustashop",
+    );
     let resp = test::call_service(&app, upload_request!(HOODIE, body)).await;
     assert_eq!(resp.status(), 422);
 
     // Unknown product.
-    let body = multipart(&[("file", Some("a.png"), PNG), ("is_cover", None, b"true")], "rustashop");
+    let body = multipart(
+        &[("file", Some("a.png"), PNG), ("is_cover", None, b"true")],
+        "rustashop",
+    );
     let resp = test::call_service(&app, upload_request!(MISSING, body)).await;
     assert_eq!(resp.status(), 404);
 
@@ -413,17 +460,35 @@ async fn media_upload_validation_errors() {
     assert_eq!(resp.status(), 422);
     let resp = test::call_service(
         &app,
-        test::TestRequest::get().uri(&format!("/v1/media/{MISSING}")).to_request(),
+        test::TestRequest::get()
+            .uri(&format!("/v1/media/{MISSING}"))
+            .to_request(),
     )
     .await;
     assert_eq!(resp.status(), 404);
 
     // Invalid patch bodies.
     for (uri, payload, expected) in [
-        (format!("/v1/admin/products/{HOODIE}/media/{MISSING}"), "not json", 422),
-        (format!("/v1/admin/products/{HOODIE}/media/{MISSING}"), "{\"alt_text\":\"x\"}", 404),
-        (format!("/v1/admin/products/{HOODIE}/media"), "not json", 422),
-        (format!("/v1/admin/products/{MISSING}/media"), "{\"ids\":[]}", 404),
+        (
+            format!("/v1/admin/products/{HOODIE}/media/{MISSING}"),
+            "not json",
+            422,
+        ),
+        (
+            format!("/v1/admin/products/{HOODIE}/media/{MISSING}"),
+            "{\"alt_text\":\"x\"}",
+            404,
+        ),
+        (
+            format!("/v1/admin/products/{HOODIE}/media"),
+            "not json",
+            422,
+        ),
+        (
+            format!("/v1/admin/products/{MISSING}/media"),
+            "{\"ids\":[]}",
+            404,
+        ),
     ] {
         let resp = test::call_service(
             &app,
@@ -531,7 +596,14 @@ async fn media_more_error_branches_and_missing_files() {
         .await;
         assert_eq!(resp.status(), 422);
     }
-    let resp = test::call_service(&app, upload_request!("nope", multipart(&[("file", Some("a.png"), PNG)], "rustashop"))).await;
+    let resp = test::call_service(
+        &app,
+        upload_request!(
+            "nope",
+            multipart(&[("file", Some("a.png"), PNG)], "rustashop")
+        ),
+    )
+    .await;
     assert_eq!(resp.status(), 422);
     let resp = test::call_service(
         &app,
@@ -541,7 +613,10 @@ async fn media_more_error_branches_and_missing_files() {
     assert_eq!(resp.status(), 422);
 
     // Upload, then remove the file behind the row: serving returns 404.
-    let body = multipart(&[("file", Some("a.png"), PNG), ("is_cover", None, b"yes")], "rustashop");
+    let body = multipart(
+        &[("file", Some("a.png"), PNG), ("is_cover", None, b"yes")],
+        "rustashop",
+    );
     let created = test::call_service(&app, upload_request!(HOODIE, body)).await;
     assert_eq!(created.status(), 201);
     let created: ProductMediaResponse = test::read_body_json(created).await;
@@ -549,14 +624,22 @@ async fn media_more_error_branches_and_missing_files() {
     for entry in std::fs::read_dir(&dir).expect("media dir") {
         std::fs::remove_file(entry.expect("entry").path()).expect("remove file");
     }
-    let resp = test::call_service(&app, test::TestRequest::get().uri(&created.url).to_request()).await;
+    let resp = test::call_service(
+        &app,
+        test::TestRequest::get().uri(&created.url).to_request(),
+    )
+    .await;
     assert_eq!(resp.status(), 404);
 
     // Media directory replaced by a file: reads fail with 500, uploads fail with 500.
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(dir.parent().expect("parent")).expect("parent");
     std::fs::write(&dir, b"not a dir").expect("file root");
-    let resp = test::call_service(&app, test::TestRequest::get().uri(&created.url).to_request()).await;
+    let resp = test::call_service(
+        &app,
+        test::TestRequest::get().uri(&created.url).to_request(),
+    )
+    .await;
     assert_eq!(resp.status(), 500);
     let body = multipart(&[("file", Some("b.png"), PNG)], "rustashop");
     let resp = test::call_service(&app, upload_request!(HOODIE, body)).await;
@@ -605,9 +688,17 @@ async fn media_more_error_branches_and_missing_files() {
     )
     .await;
     assert_eq!(resp.status(), 500);
-    let resp = test::call_service(&app, test::TestRequest::get().uri(&created.url).to_request()).await;
+    let resp = test::call_service(
+        &app,
+        test::TestRequest::get().uri(&created.url).to_request(),
+    )
+    .await;
     assert_eq!(resp.status(), 500);
-    let resp = test::call_service(&app, test::TestRequest::get().uri("/v1/products").to_request()).await;
+    let resp = test::call_service(
+        &app,
+        test::TestRequest::get().uri("/v1/products").to_request(),
+    )
+    .await;
     assert_eq!(resp.status(), 500);
     let resp = test::call_service(
         &app,
@@ -638,4 +729,117 @@ async fn media_more_error_branches_and_missing_files() {
     let body = multipart(&[("file", Some("c.png"), PNG)], "rustashop");
     let resp = test::call_service(&app, upload_request!(HOODIE, body)).await;
     assert_eq!(resp.status(), 500);
+}
+
+#[actix_web::test]
+async fn media_admin_auth_cache_and_unsafe_params() {
+    if std::env::var("DATABASE_URL").is_err() {
+        eprintln!("skip: DATABASE_URL is not set");
+        return;
+    }
+    let catalog = exclusive_seeded_catalog().await;
+    let dir = temp_media_dir("auth");
+    let app = test::init_service(
+        App::new()
+            .app_data(web::PayloadConfig::new(6 * 1024 * 1024))
+            .app_data(web::Data::new(commerce_http_kernel(CommerceFrontConfig {
+                catalog: Some(catalog.clone()),
+                catalog_cache: Some(rustashop_api::catalog_cache::CatalogCache::with_ttl(None)),
+                admin_auth: AdminAuthConfig::from_token(ADMIN_TOKEN),
+                media_store: MediaStore::new(dir.clone()),
+                ..CommerceFrontConfig::test_default()
+            })))
+            .configure(routes),
+    )
+    .await;
+
+    // Admin media routes reject missing bearer tokens.
+    let body = multipart(&[("file", Some("a.png"), PNG)], "rustashop");
+    for req in [
+        test::TestRequest::post()
+            .uri(&format!("/v1/admin/products/{HOODIE}/media"))
+            .insert_header(("Content-Type", "multipart/form-data; boundary=rustashop"))
+            .set_payload(body.clone()),
+        test::TestRequest::patch()
+            .uri(&format!("/v1/admin/products/{HOODIE}/media"))
+            .set_payload("{\"ids\":[]}"),
+        test::TestRequest::patch()
+            .uri(&format!("/v1/admin/products/{HOODIE}/media/{MISSING}"))
+            .set_payload("{}"),
+        test::TestRequest::delete().uri(&format!("/v1/admin/products/{HOODIE}/media/{MISSING}")),
+    ] {
+        let resp = test::call_service(&app, req.to_request()).await;
+        assert_eq!(resp.status(), 401);
+    }
+
+    // Upload, patch, reorder and delete with a catalog cache configured.
+    let created = test::call_service(&app, upload_request!(HOODIE, body)).await;
+    assert_eq!(created.status(), 201);
+    let created: ProductMediaResponse = test::read_body_json(created).await;
+    let resp = test::call_service(
+        &app,
+        test::TestRequest::patch()
+            .uri(&format!("/v1/admin/products/{HOODIE}/media/{}", created.id))
+            .insert_header(("Authorization", format!("Bearer {ADMIN_TOKEN}")))
+            .set_payload("{\"alt_text\":\"Front\"}")
+            .to_request(),
+    )
+    .await;
+    assert_eq!(resp.status(), 200);
+    let resp = test::call_service(
+        &app,
+        test::TestRequest::patch()
+            .uri(&format!("/v1/admin/products/{HOODIE}/media"))
+            .insert_header(("Authorization", format!("Bearer {ADMIN_TOKEN}")))
+            .set_payload(format!("{{\"ids\":[\"{}\"]}}", created.id))
+            .to_request(),
+    )
+    .await;
+    assert_eq!(resp.status(), 200);
+
+    // Path parameters containing a NUL byte are rejected before hitting storage.
+    let nul = "%00";
+    for uri in [
+        format!("/v1/products/{nul}/media"),
+        format!("/v1/media/{nul}"),
+    ] {
+        let resp = test::call_service(&app, test::TestRequest::get().uri(&uri).to_request()).await;
+        assert!(resp.status().is_client_error(), "{}", resp.status());
+    }
+    for req in [
+        test::TestRequest::post()
+            .uri(&format!("/v1/admin/products/{nul}/media"))
+            .insert_header(("Content-Type", "multipart/form-data; boundary=rustashop"))
+            .set_payload(multipart(&[("file", Some("a.png"), PNG)], "rustashop")),
+        test::TestRequest::patch()
+            .uri(&format!("/v1/admin/products/{nul}/media"))
+            .set_payload("{\"ids\":[]}"),
+        test::TestRequest::delete().uri(&format!("/v1/admin/products/{nul}/media/{MISSING}")),
+        test::TestRequest::patch()
+            .uri(&format!("/v1/admin/products/{HOODIE}/media/{nul}"))
+            .set_payload("{}"),
+        test::TestRequest::delete().uri(&format!("/v1/admin/products/{HOODIE}/media/{nul}")),
+        test::TestRequest::patch()
+            .uri(&format!("/v1/admin/products/{nul}/media/{MISSING}"))
+            .set_payload("{}"),
+    ] {
+        let resp = test::call_service(
+            &app,
+            req.insert_header(("Authorization", format!("Bearer {ADMIN_TOKEN}")))
+                .to_request(),
+        )
+        .await;
+        assert!(resp.status().is_client_error(), "{}", resp.status());
+    }
+
+    let resp = test::call_service(
+        &app,
+        test::TestRequest::delete()
+            .uri(&format!("/v1/admin/products/{HOODIE}/media/{}", created.id))
+            .insert_header(("Authorization", format!("Bearer {ADMIN_TOKEN}")))
+            .to_request(),
+    )
+    .await;
+    assert_eq!(resp.status(), 204);
+    let _ = std::fs::remove_dir_all(&dir);
 }

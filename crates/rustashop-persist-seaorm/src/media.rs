@@ -31,14 +31,15 @@ fn internal(error: &DbErr) -> PersistenceError {
     }
 }
 
-fn map_db_error(error: &DbErr) -> PersistenceError {
+#[allow(clippy::needless_pass_by_value)]
+fn map_db_error(error: DbErr) -> PersistenceError {
     let text = error.to_string();
     if text.contains("22P02") || text.contains("invalid input syntax for type uuid") {
         return PersistenceError::InvalidInput {
             message: "invalid identifier syntax".to_owned(),
         };
     }
-    internal(error)
+    internal(&error)
 }
 
 fn parse_uuid(id: &str) -> Result<Uuid, PersistenceError> {
@@ -67,8 +68,10 @@ impl SeaOrmCatalogRepository {
         let found = product::Entity::find_by_id(uuid)
             .one(&self.db)
             .await
-            .map_err(|error| map_db_error(&error))?;
-        found.map(|_| uuid).ok_or_else(|| not_found("product", product_id))
+            .map_err(map_db_error)?;
+        found
+            .map(|_| uuid)
+            .ok_or_else(|| not_found("product", product_id))
     }
 
     /// Lists images of one product ordered by position.
@@ -85,7 +88,7 @@ impl SeaOrmCatalogRepository {
             .filter(product_media::Column::ProductId.eq(uuid))
             .all(&self.db)
             .await
-            .map_err(|error| map_db_error(&error))?;
+            .map_err(map_db_error)?;
         Ok(rows.into_iter().map(into_media).collect())
     }
 
@@ -111,7 +114,7 @@ impl SeaOrmCatalogRepository {
             .filter(product_media::Column::ProductId.is_in(uuids))
             .all(&self.db)
             .await
-            .map_err(|error| map_db_error(&error))?;
+            .map_err(map_db_error)?;
         Ok(rows.into_iter().map(into_media).collect())
     }
 
@@ -120,12 +123,15 @@ impl SeaOrmCatalogRepository {
     /// # Errors
     ///
     /// Returns [`PersistenceError`] on query failure or invalid id syntax.
-    pub async fn find_media(&self, media_id: &str) -> Result<Option<ProductMedia>, PersistenceError> {
+    pub async fn find_media(
+        &self,
+        media_id: &str,
+    ) -> Result<Option<ProductMedia>, PersistenceError> {
         let uuid = parse_uuid(media_id)?;
         let row = product_media::Entity::find_by_id(uuid)
             .one(&self.db)
             .await
-            .map_err(|error| map_db_error(&error))?;
+            .map_err(map_db_error)?;
         Ok(row.map(into_media))
     }
 
@@ -147,7 +153,7 @@ impl SeaOrmCatalogRepository {
         let exists = product::Entity::find_by_id(product_id)
             .one(&tx)
             .await
-            .map_err(|error| map_db_error(&error))?;
+            .map_err(map_db_error)?;
         if exists.is_none() {
             return Err(not_found("product", &input.product_id));
         }
@@ -155,7 +161,7 @@ impl SeaOrmCatalogRepository {
             .filter(product_media::Column::ProductId.eq(product_id))
             .all(&tx)
             .await
-            .map_err(|error| map_db_error(&error))?;
+            .map_err(map_db_error)?;
         let next_position = current
             .iter()
             .map(|row| row.position)
@@ -171,7 +177,7 @@ impl SeaOrmCatalogRepository {
                 .filter(product_media::Column::ProductId.eq(product_id))
                 .exec(&tx)
                 .await
-                .map_err(|error| map_db_error(&error))?;
+                .map_err(map_db_error)?;
         }
         let now = chrono_now();
         let model = product_media::ActiveModel {
@@ -186,7 +192,7 @@ impl SeaOrmCatalogRepository {
             created_at: Set(now),
             updated_at: Set(now),
         };
-        let inserted = model.insert(&tx).await.map_err(|error| map_db_error(&error))?;
+        let inserted = model.insert(&tx).await.map_err(map_db_error)?;
         tx.commit().await.map_err(|error| internal(&error))?;
         Ok(into_media(inserted))
     }
@@ -209,13 +215,13 @@ impl SeaOrmCatalogRepository {
             .filter(product_media::Column::ProductId.eq(pid))
             .one(&tx)
             .await
-            .map_err(|error| map_db_error(&error))?
+            .map_err(map_db_error)?
             .ok_or_else(|| not_found("product_media", media_id))?;
         if let Some(alt) = update.alt_text.as_ref() {
             let mut active: product_media::ActiveModel = current.clone().into();
             active.alt_text = Set(alt.clone());
             active.updated_at = Set(chrono_now());
-            active.update(&tx).await.map_err(|error| map_db_error(&error))?;
+            active.update(&tx).await.map_err(map_db_error)?;
         }
         if update.is_cover == Some(true) && !current.is_cover {
             product_media::Entity::update_many()
@@ -226,21 +232,21 @@ impl SeaOrmCatalogRepository {
                 .filter(product_media::Column::ProductId.eq(pid))
                 .exec(&tx)
                 .await
-                .map_err(|error| map_db_error(&error))?;
+                .map_err(map_db_error)?;
             let fresh = product_media::Entity::find_by_id(mid)
                 .one(&tx)
                 .await
-                .map_err(|error| map_db_error(&error))?
+                .map_err(map_db_error)?
                 .ok_or_else(|| not_found("product_media", media_id))?;
             let mut active: product_media::ActiveModel = fresh.into();
             active.is_cover = Set(true);
             active.updated_at = Set(chrono_now());
-            active.update(&tx).await.map_err(|error| map_db_error(&error))?;
+            active.update(&tx).await.map_err(map_db_error)?;
         }
         let row = product_media::Entity::find_by_id(mid)
             .one(&tx)
             .await
-            .map_err(|error| map_db_error(&error))?
+            .map_err(map_db_error)?
             .ok_or_else(|| not_found("product_media", media_id))?;
         tx.commit().await.map_err(|error| internal(&error))?;
         Ok(into_media(row))
@@ -265,22 +271,22 @@ impl SeaOrmCatalogRepository {
             .filter(product_media::Column::ProductId.eq(pid))
             .one(&tx)
             .await
-            .map_err(|error| map_db_error(&error))?
+            .map_err(map_db_error)?
             .ok_or_else(|| not_found("product_media", media_id))?;
         product_media::Entity::delete_by_id(mid)
             .exec(&tx)
             .await
-            .map_err(|error| map_db_error(&error))?;
+            .map_err(map_db_error)?;
         if current.is_cover {
             let next = ordered()
                 .filter(product_media::Column::ProductId.eq(pid))
                 .one(&tx)
                 .await
-                .map_err(|error| map_db_error(&error))?;
+                .map_err(map_db_error)?;
             if let Some(next) = next {
                 let mut active: product_media::ActiveModel = next.into();
                 active.is_cover = Set(true);
-                active.update(&tx).await.map_err(|error| map_db_error(&error))?;
+                active.update(&tx).await.map_err(map_db_error)?;
             }
         }
         tx.commit().await.map_err(|error| internal(&error))?;
@@ -304,7 +310,7 @@ impl SeaOrmCatalogRepository {
             .filter(product_media::Column::ProductId.eq(pid))
             .all(&tx)
             .await
-            .map_err(|error| map_db_error(&error))?;
+            .map_err(map_db_error)?;
         let mut sorted_existing: Vec<String> =
             existing.iter().map(|row| row.id.to_string()).collect();
         sorted_existing.sort();
@@ -320,12 +326,12 @@ impl SeaOrmCatalogRepository {
             let row = product_media::Entity::find_by_id(mid)
                 .one(&tx)
                 .await
-                .map_err(|error| map_db_error(&error))?
+                .map_err(map_db_error)?
                 .ok_or_else(|| not_found("product_media", id))?;
             let mut active: product_media::ActiveModel = row.into();
             active.position = Set(i32::try_from(index).unwrap_or(i32::MAX));
             active.updated_at = Set(chrono_now());
-            active.update(&tx).await.map_err(|error| map_db_error(&error))?;
+            active.update(&tx).await.map_err(map_db_error)?;
         }
         tx.commit().await.map_err(|error| internal(&error))?;
         self.list_product_media(product_id).await
@@ -347,7 +353,7 @@ impl SeaOrmCatalogRepository {
             .filter(product_media::Column::ProductId.eq(pid))
             .all(&self.db)
             .await
-            .map_err(|error| map_db_error(&error))?;
+            .map_err(map_db_error)?;
         Ok(rows.into_iter().map(|row| row.storage_key).collect())
     }
 }

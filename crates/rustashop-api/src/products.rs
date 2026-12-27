@@ -311,14 +311,14 @@ pub fn list_products() {}
 #[allow(clippy::missing_const_for_fn)]
 pub fn get_product() {}
 
-
 /// Loads images for a page of products in one query and attaches them.
 pub async fn attach_list_images(
     catalog: &CatalogRepository,
     items: &mut [ProductResponse],
 ) -> Result<(), serenade_contracts::PersistenceError> {
     let ids: Vec<String> = items.iter().map(|item| item.id.clone()).collect();
-    let mut grouped = crate::media::group_media_by_product(catalog.list_media_for_products(&ids).await?);
+    let mut grouped =
+        crate::media::group_media_by_product(catalog.list_media_for_products(&ids).await?);
     for item in items.iter_mut() {
         if let Some(images) = grouped.remove(&item.id) {
             item.images = images;
@@ -442,4 +442,3 @@ mod catalog_error_tests {
         assert_eq!(detail_hit.body(), detail.body());
     }
 }
-

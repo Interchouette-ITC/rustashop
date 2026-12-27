@@ -265,6 +265,7 @@ fn is_public_mutating_route(route_name: &str) -> bool {
     )
 }
 
+#[allow(clippy::too_many_lines)]
 async fn dispatch_route(
     route_name: &str,
     config: &CommerceFrontConfig,
@@ -1635,6 +1636,7 @@ fn configure_admin_catalog_routes(cfg: &mut actix_web::web::ServiceConfig, admin
     );
 }
 
+#[allow(clippy::too_many_lines)]
 /// Registers Serenade-fronted routes on an Actix config (compose with leftover Actix commerce).
 pub fn configure_serenade_front(cfg: &mut actix_web::web::ServiceConfig, admin_prefix: &str) {
     configure_admin_catalog_routes(cfg, admin_prefix);
@@ -1671,10 +1673,14 @@ pub fn configure_serenade_front(cfg: &mut actix_web::web::ServiceConfig, admin_p
             "/v1/categories/{slug}/products",
             actix_web::web::get().to(serenade_dispatch),
         )
+        .route(
             "/v1/products/{id}/media",
             actix_web::web::get().to(serenade_dispatch),
         )
-        .route("/v1/media/{id}", actix_web::web::get().to(serenade_dispatch))
+        .route(
+            "/v1/media/{id}",
+            actix_web::web::get().to(serenade_dispatch),
+        )
         .route("/v1/carts", actix_web::web::post().to(serenade_dispatch))
         .route(
             "/v1/carts/{id}",
@@ -1738,7 +1744,6 @@ pub fn configure_serenade_front(cfg: &mut actix_web::web::ServiceConfig, admin_p
         .route("/__orphan", actix_web::web::get().to(serenade_dispatch));
 }
 
-
 fn add_media_routes(collection: &mut RouteCollection, admin_prefix: &str) {
     collection
         .add(Route::with_method(
@@ -1761,7 +1766,11 @@ fn add_media_routes(collection: &mut RouteCollection, admin_prefix: &str) {
         (UPLOAD_ADMIN_PRODUCT_MEDIA_ROUTE, &media, Method::Post),
         (REORDER_ADMIN_PRODUCT_MEDIA_ROUTE, &media, Method::Patch),
         (PATCH_ADMIN_PRODUCT_MEDIA_ROUTE, &media_item, Method::Patch),
-        (DELETE_ADMIN_PRODUCT_MEDIA_ROUTE, &media_item, Method::Delete),
+        (
+            DELETE_ADMIN_PRODUCT_MEDIA_ROUTE,
+            &media_item,
+            Method::Delete,
+        ),
     ] {
         collection
             .add(Route::with_method(name, path, method))
@@ -1841,7 +1850,6 @@ async fn dispatch_admin_media_route(
         }
     }
 }
-
 
 /// Deletes an admin product and removes its image files from the media volume.
 async fn delete_admin_product_with_media(
@@ -2957,7 +2965,7 @@ mod tests {
                 &DispatchInput {
                     id: Some(&detail.id),
                     ..*input_ok
-    }
+                }
             )
             .await
             .status(),

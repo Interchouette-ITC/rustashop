@@ -615,17 +615,14 @@ pub async fn list_admin_products_response(
         return api_error_json_response(&error);
     }
     match catalog.list_all_products(page_request(query)).await {
-        Ok(products) => json_response(
-            200,
-            &{
-                let mut items: Vec<ProductResponse> =
-                    products.into_iter().map(ProductResponse::from).collect();
-                if let Err(error) = crate::products::attach_list_images(catalog, &mut items).await {
-                    return catalog_persist_error_response(&error);
-                }
-                ProductListResponse { items }
-            },
-        ),
+        Ok(products) => json_response(200, &{
+            let mut items: Vec<ProductResponse> =
+                products.into_iter().map(ProductResponse::from).collect();
+            if let Err(error) = crate::products::attach_list_images(catalog, &mut items).await {
+                return catalog_persist_error_response(&error);
+            }
+            ProductListResponse { items }
+        }),
         Err(error) => catalog_persist_error_response(&error),
     }
 }
