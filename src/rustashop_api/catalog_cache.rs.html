@@ -181,33 +181,34 @@
 <a href=#181 id=181 data-nosnippet>181</a>                name: <span class="string">"Hoodie"</span>.into(),
 <a href=#182 id=182 data-nosnippet>182</a>                description: <span class="prelude-val">None</span>,
 <a href=#183 id=183 data-nosnippet>183</a>                enabled: <span class="bool-val">true</span>,
-<a href=#184 id=184 data-nosnippet>184</a>                variants: Vec::new(),
-<a href=#185 id=185 data-nosnippet>185</a>            },
-<a href=#186 id=186 data-nosnippet>186</a>        );
-<a href=#187 id=187 data-nosnippet>187</a>        <span class="kw">let </span>hit = cache.get_detail(<span class="kw-2">&amp;</span>key).expect(<span class="string">"hit"</span>);
-<a href=#188 id=188 data-nosnippet>188</a>        <span class="macro">assert_eq!</span>(hit.slug, <span class="string">"hoodie"</span>);
-<a href=#189 id=189 data-nosnippet>189</a>    }
-<a href=#190 id=190 data-nosnippet>190</a>
-<a href=#191 id=191 data-nosnippet>191</a>    <span class="attr">#[test]
-<a href=#192 id=192 data-nosnippet>192</a>    </span><span class="kw">fn </span>ttl_from_raw_covers_all_arms() {
-<a href=#193 id=193 data-nosnippet>193</a>        <span class="macro">assert_eq!</span>(
-<a href=#194 id=194 data-nosnippet>194</a>            ttl_from_raw(<span class="prelude-val">None</span>),
-<a href=#195 id=195 data-nosnippet>195</a>            <span class="prelude-val">Some</span>(Duration::from_secs(DEFAULT_TTL_SECS))
-<a href=#196 id=196 data-nosnippet>196</a>        );
-<a href=#197 id=197 data-nosnippet>197</a>        <span class="macro">assert_eq!</span>(ttl_from_raw(<span class="prelude-val">Some</span>(<span class="string">"0"</span>)), <span class="prelude-val">None</span>);
-<a href=#198 id=198 data-nosnippet>198</a>        <span class="macro">assert_eq!</span>(ttl_from_raw(<span class="prelude-val">Some</span>(<span class="string">"45"</span>)), <span class="prelude-val">Some</span>(Duration::from_secs(<span class="number">45</span>)));
-<a href=#199 id=199 data-nosnippet>199</a>        <span class="macro">assert_eq!</span>(
-<a href=#200 id=200 data-nosnippet>200</a>            ttl_from_raw(<span class="prelude-val">Some</span>(<span class="string">"nope"</span>)),
-<a href=#201 id=201 data-nosnippet>201</a>            <span class="prelude-val">Some</span>(Duration::from_secs(DEFAULT_TTL_SECS))
-<a href=#202 id=202 data-nosnippet>202</a>        );
-<a href=#203 id=203 data-nosnippet>203</a>    }
-<a href=#204 id=204 data-nosnippet>204</a>
-<a href=#205 id=205 data-nosnippet>205</a>    <span class="attr">#[test]
-<a href=#206 id=206 data-nosnippet>206</a>    </span><span class="kw">fn </span>from_env_and_keys() {
-<a href=#207 id=207 data-nosnippet>207</a>        <span class="kw">let </span>cache = CatalogCache::from_env();
-<a href=#208 id=208 data-nosnippet>208</a>        <span class="macro">assert_eq!</span>(CatalogCache::list_key(<span class="number">20</span>, <span class="number">0</span>), <span class="string">"products:list:20:0"</span>);
-<a href=#209 id=209 data-nosnippet>209</a>        <span class="macro">assert_eq!</span>(CatalogCache::detail_key(<span class="string">"abc"</span>), <span class="string">"products:detail:abc"</span>);
-<a href=#210 id=210 data-nosnippet>210</a>        <span class="kw">let _ </span>= cache.invalidate_catalog();
-<a href=#211 id=211 data-nosnippet>211</a>    }
-<a href=#212 id=212 data-nosnippet>212</a>}
+<a href=#184 id=184 data-nosnippet>184</a>                images: Vec::new(),
+<a href=#185 id=185 data-nosnippet>185</a>                variants: Vec::new(),
+<a href=#186 id=186 data-nosnippet>186</a>            },
+<a href=#187 id=187 data-nosnippet>187</a>        );
+<a href=#188 id=188 data-nosnippet>188</a>        <span class="kw">let </span>hit = cache.get_detail(<span class="kw-2">&amp;</span>key).expect(<span class="string">"hit"</span>);
+<a href=#189 id=189 data-nosnippet>189</a>        <span class="macro">assert_eq!</span>(hit.slug, <span class="string">"hoodie"</span>);
+<a href=#190 id=190 data-nosnippet>190</a>    }
+<a href=#191 id=191 data-nosnippet>191</a>
+<a href=#192 id=192 data-nosnippet>192</a>    <span class="attr">#[test]
+<a href=#193 id=193 data-nosnippet>193</a>    </span><span class="kw">fn </span>ttl_from_raw_covers_all_arms() {
+<a href=#194 id=194 data-nosnippet>194</a>        <span class="macro">assert_eq!</span>(
+<a href=#195 id=195 data-nosnippet>195</a>            ttl_from_raw(<span class="prelude-val">None</span>),
+<a href=#196 id=196 data-nosnippet>196</a>            <span class="prelude-val">Some</span>(Duration::from_secs(DEFAULT_TTL_SECS))
+<a href=#197 id=197 data-nosnippet>197</a>        );
+<a href=#198 id=198 data-nosnippet>198</a>        <span class="macro">assert_eq!</span>(ttl_from_raw(<span class="prelude-val">Some</span>(<span class="string">"0"</span>)), <span class="prelude-val">None</span>);
+<a href=#199 id=199 data-nosnippet>199</a>        <span class="macro">assert_eq!</span>(ttl_from_raw(<span class="prelude-val">Some</span>(<span class="string">"45"</span>)), <span class="prelude-val">Some</span>(Duration::from_secs(<span class="number">45</span>)));
+<a href=#200 id=200 data-nosnippet>200</a>        <span class="macro">assert_eq!</span>(
+<a href=#201 id=201 data-nosnippet>201</a>            ttl_from_raw(<span class="prelude-val">Some</span>(<span class="string">"nope"</span>)),
+<a href=#202 id=202 data-nosnippet>202</a>            <span class="prelude-val">Some</span>(Duration::from_secs(DEFAULT_TTL_SECS))
+<a href=#203 id=203 data-nosnippet>203</a>        );
+<a href=#204 id=204 data-nosnippet>204</a>    }
+<a href=#205 id=205 data-nosnippet>205</a>
+<a href=#206 id=206 data-nosnippet>206</a>    <span class="attr">#[test]
+<a href=#207 id=207 data-nosnippet>207</a>    </span><span class="kw">fn </span>from_env_and_keys() {
+<a href=#208 id=208 data-nosnippet>208</a>        <span class="kw">let </span>cache = CatalogCache::from_env();
+<a href=#209 id=209 data-nosnippet>209</a>        <span class="macro">assert_eq!</span>(CatalogCache::list_key(<span class="number">20</span>, <span class="number">0</span>), <span class="string">"products:list:20:0"</span>);
+<a href=#210 id=210 data-nosnippet>210</a>        <span class="macro">assert_eq!</span>(CatalogCache::detail_key(<span class="string">"abc"</span>), <span class="string">"products:detail:abc"</span>);
+<a href=#211 id=211 data-nosnippet>211</a>        <span class="kw">let _ </span>= cache.invalidate_catalog();
+<a href=#212 id=212 data-nosnippet>212</a>    }
+<a href=#213 id=213 data-nosnippet>213</a>}
 </code></pre></div></section></main></body></html>

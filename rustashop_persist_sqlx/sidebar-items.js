@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"constant":["CATALOG_SEED_SQL"],"enum":["MigrateError"],"fn":["catalog_from_env","migrate","migrate_from_env","seed_catalog"],"mod":["cart","catalog","checkout","orders","param","raw_sql"]};
+window.SIDEBAR_ITEMS = {"constant":["CATALOG_SEED_SQL"],"enum":["MigrateError"],"fn":["catalog_from_env","migrate","migrate_from_env","seed_catalog"],"mod":["cart","catalog","checkout","media","orders","param","raw_sql"]};
