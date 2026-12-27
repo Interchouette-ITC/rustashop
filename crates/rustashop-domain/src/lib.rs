@@ -19,9 +19,10 @@ pub use ai_tools::{
 };
 pub use cart::{Cart, CartLine, CartStatus};
 pub use catalog::{
-    Category, NewProduct, NewProductVariant, Product, ProductVariant, UpdateProduct,
-    UpdateProductVariant, UpsertProductVariant, normalize_optional_text, validate_price,
-    validate_product_name, validate_sku, validate_stock,
+    Category, CategoryTreeNode, NewCategory, NewProduct, NewProductVariant, Product,
+    ProductVariant, UpdateCategory, UpdateProduct, UpdateProductVariant, UpsertProductVariant,
+    build_category_tree, category_slug, normalize_optional_text, validate_category_name,
+    validate_price, validate_product_name, validate_sku, validate_stock,
 };
 pub use error::DomainError;
 pub use money::{Currency, Money};

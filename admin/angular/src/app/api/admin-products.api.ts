@@ -3,8 +3,11 @@ import { firstValueFrom } from 'rxjs';
 
 import { ApiClient } from './api-client';
 import type {
+  CategoryDto,
   CategoryListDto,
+  CreateCategoryRequestDto,
   CreateProductRequestDto,
+  PatchCategoryRequestDto,
   CreateVariantRequestDto,
   PatchProductRequestDto,
   ProductDetailDto,
@@ -23,6 +26,37 @@ export class AdminProductsApi {
       this.api.http.get<CategoryListDto>(this.api.adminUrl('categories'), {
         headers: { Authorization: `Bearer ${token}` },
         params: { limit: String(limit) },
+      }),
+    );
+  }
+
+  /** Creates a category. */
+  createCategory(token: string, body: CreateCategoryRequestDto): Promise<CategoryDto> {
+    return firstValueFrom(
+      this.api.http.post<CategoryDto>(this.api.adminUrl('categories'), body, {
+        headers: { Authorization: `Bearer ${token}` },
+      }),
+    );
+  }
+
+  /** Updates or moves a category. */
+  patchCategory(
+    token: string,
+    categoryId: string,
+    body: PatchCategoryRequestDto,
+  ): Promise<CategoryDto> {
+    return firstValueFrom(
+      this.api.http.patch<CategoryDto>(this.api.adminUrl(`categories/${categoryId}`), body, {
+        headers: { Authorization: `Bearer ${token}` },
+      }),
+    );
+  }
+
+  /** Deletes a category (promotes children, uncategorizes products). */
+  deleteCategory(token: string, categoryId: string): Promise<void> {
+    return firstValueFrom(
+      this.api.http.delete<void>(this.api.adminUrl(`categories/${categoryId}`), {
+        headers: { Authorization: `Bearer ${token}` },
       }),
     );
   }

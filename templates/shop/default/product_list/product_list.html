@@ -80,8 +80,14 @@
 
   <div id="catalog-grid" class="catalog__toolbar">
     <div class="catalog__toolbar-left">
-      <h2 class="catalog__title">Catalog</h2>
+      <h2 class="catalog__title">{{ catalogHeading }}</h2>
       <span class="rs-badge rs-badge--neutral tabular-nums">{{ productCountLabel }}</span>
+      @if (hasActiveCategory) {
+      <a href="/" class="catalog__filter-chip" aria-label="Clear category filter">
+        <span>{{ activeCategoryLabel }}</span>
+        <span aria-hidden="true">×</span>
+      </a>
+      }
       @if (hasSearch) {
       <button type="button" class="catalog__filter-chip" (click)="clearSearch()">
         <span>Search: "{{ searchQuery }}"</span>
@@ -91,7 +97,7 @@
     </div>
 
     <div class="catalog__toolbar-right">
-      <span class="rs-badge rs-badge--neutral" data-slot="category-filter">All products</span>
+      <span class="rs-badge rs-badge--neutral" data-slot="category-filter">{{ activeCategoryLabel }}</span>
       <label class="visually-hidden" for="rs-catalog-sort">Sort products</label>
       <select
         id="rs-catalog-sort"
@@ -105,6 +111,17 @@
       </select>
     </div>
   </div>
+
+  @if (hasCategories) {
+  <nav class="catalog__categories" aria-label="Product categories">
+    <a href="/" [attr.class]="allCategoriesClass">All products</a>
+    @for (slug of categorySlugs; track slug) {
+    <a [attr.href]="categoryHref(slug)" [attr.class]="categoryLinkClass(slug)">
+      {{ categoryLabel(slug) }}
+    </a>
+    }
+  </nav>
+  }
 
   @if (hasError) {
   <div class="rs-alert rs-alert--error" role="alert">
@@ -143,6 +160,16 @@
         <div class="rs-skel" style="height: 0.85rem; width: 48%"></div>
         <div class="rs-skel" style="height: 0.9rem; width: 84%"></div>
       </div>
+    </div>
+  </div>
+  }
+
+  @if (emptyCategory) {
+  <div class="rs-empty">
+    <h3 class="rs-empty__title">No products in this category</h3>
+    <p class="rs-empty__copy">Browse all products or choose another category above.</p>
+    <div class="rs-empty__actions">
+      <a href="/" class="rs-btn rs-btn--primary">View all products</a>
     </div>
   </div>
   }

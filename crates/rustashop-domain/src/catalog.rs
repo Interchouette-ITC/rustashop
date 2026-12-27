@@ -17,6 +17,153 @@ pub struct Category {
     pub name: String,
 }
 
+/// Nested category tree node for storefront navigation.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CategoryTreeNode {
+    /// Stable identifier.
+    pub id: String,
+    /// Optional parent category id.
+    pub parent_id: Option<String>,
+    /// URL slug unique within the parent.
+    pub slug: String,
+    /// Display name.
+    pub name: String,
+    /// Direct child categories ordered by slug.
+    pub children: Vec<Self>,
+}
+
+/// Validated input for creating a category.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct NewCategory {
+    /// Optional parent category id (trimmed; empty collapsed to `None`).
+    pub parent_id: Option<String>,
+    /// Normalized URL slug.
+    pub slug: String,
+    /// Trimmed non-empty display name.
+    pub name: String,
+}
+
+impl NewCategory {
+    /// Validates and normalizes a new category input.
+    ///
+    /// When `raw_slug` is `None` or blank, the slug is derived from `name`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DomainError`] when the name is empty or the slug normalizes to empty.
+    pub fn try_new(
+        parent_id: Option<&str>,
+        raw_slug: Option<&str>,
+        name: &str,
+    ) -> Result<Self, DomainError> {
+        let name = validate_category_name(name)?;
+        let slug_source = raw_slug
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+            .unwrap_or(name.as_str());
+        let slug = category_slug(slug_source)?;
+        Ok(Self {
+            parent_id: normalize_optional_text(parent_id),
+            slug,
+            name,
+        })
+    }
+}
+
+/// Partial update for an existing category.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct UpdateCategory {
+    /// `None` leaves unchanged; `Some(None)` moves to root; `Some(Some(id))` moves under parent.
+    pub parent_id: Option<Option<String>>,
+    /// Normalized URL slug when present.
+    pub slug: Option<String>,
+    /// Trimmed non-empty display name when present.
+    pub name: Option<String>,
+}
+
+/// Builds a slug-ordered nested tree from a flat slice of categories.
+///
+/// Categories whose `parent_id` is `None` or does not match any row in `categories`
+/// are placed at the root level so no row is silently dropped.
+#[must_use]
+pub fn build_category_tree(categories: &[Category]) -> Vec<CategoryTreeNode> {
+    use std::collections::{BTreeMap, HashSet};
+
+    fn build_level(
+        parent: Option<&str>,
+        children_by_parent: &BTreeMap<Option<&str>, Vec<&Category>>,
+        visited: &mut HashSet<String>,
+    ) -> Vec<CategoryTreeNode> {
+        let Some(entries) = children_by_parent.get(&parent) else {
+            return Vec::new();
+        };
+        let mut nodes = Vec::with_capacity(entries.len());
+        for category in entries {
+            if !visited.insert(category.id.clone()) {
+                continue;
+            }
+            let children = build_level(Some(category.id.as_str()), children_by_parent, visited);
+            nodes.push(CategoryTreeNode {
+                id: category.id.clone(),
+                parent_id: category.parent_id.clone(),
+                slug: category.slug.clone(),
+                name: category.name.clone(),
+                children,
+            });
+        }
+        nodes
+    }
+
+    let known_ids: HashSet<&str> = categories.iter().map(|cat| cat.id.as_str()).collect();
+    let mut children_by_parent: BTreeMap<Option<&str>, Vec<&Category>> = BTreeMap::new();
+    for category in categories {
+        let parent_key = category
+            .parent_id
+            .as_deref()
+            .filter(|pid| known_ids.contains(pid) && *pid != category.id.as_str());
+        children_by_parent
+            .entry(parent_key)
+            .or_default()
+            .push(category);
+    }
+    for group in children_by_parent.values_mut() {
+        group.sort_by(|left, right| {
+            left.slug
+                .cmp(&right.slug)
+                .then_with(|| left.id.cmp(&right.id))
+        });
+    }
+
+    let mut visited = HashSet::new();
+    build_level(None, &children_by_parent, &mut visited)
+}
+
+/// Trims and validates a category display name.
+///
+/// # Errors
+///
+/// Returns [`DomainError::InvalidCategoryName`] if the trimmed name is empty.
+pub fn validate_category_name(raw: &str) -> Result<String, DomainError> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return Err(DomainError::InvalidCategoryName);
+    }
+    Ok(trimmed.to_owned())
+}
+
+/// Normalizes a category name or raw slug into a URL-safe lowercase slug.
+///
+/// # Errors
+///
+/// Returns [`DomainError::InvalidCategorySlug`] when normalization yields an empty string.
+pub fn category_slug(raw: &str) -> Result<String, DomainError> {
+    let slug = serenade_string::slug(raw);
+    if slug.is_empty() {
+        return Err(DomainError::InvalidCategorySlug(raw.to_owned()));
+    }
+    Ok(slug)
+}
+
 /// Sellable product.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Product {
@@ -381,5 +528,100 @@ mod tests {
         .unwrap();
         assert_eq!(product.slug, "custom-slug");
         assert!(!product.enabled);
+    }
+
+    #[test]
+    fn validates_new_category_and_slugs() {
+        let cat = NewCategory::try_new(Some("  root-1 "), None, " Home & Living ").unwrap();
+        assert_eq!(cat.parent_id.as_deref(), Some("root-1"));
+        assert_eq!(cat.name, "Home & Living");
+        assert_eq!(cat.slug, "home-living");
+
+        let explicit = NewCategory::try_new(Some("   "), Some(" Custom! "), "Display").unwrap();
+        assert_eq!(explicit.parent_id, None);
+        assert_eq!(explicit.slug, "custom");
+
+        assert_eq!(
+            NewCategory::try_new(None, None, "   "),
+            Err(DomainError::InvalidCategoryName)
+        );
+        assert_eq!(
+            NewCategory::try_new(None, None, "!!!"),
+            Err(DomainError::InvalidCategorySlug("!!!".to_owned()))
+        );
+        assert_eq!(validate_category_name("Kitchen").unwrap(), "Kitchen");
+        assert_eq!(category_slug("Tea Sets").unwrap(), "tea-sets");
+    }
+
+    #[test]
+    fn builds_nested_category_tree_sorted_and_handles_orphans() {
+        let categories = vec![
+            Category {
+                id: "c-child-b".to_owned(),
+                parent_id: Some("c-root-a".to_owned()),
+                slug: "shirts".to_owned(),
+                name: "Shirts".to_owned(),
+            },
+            Category {
+                id: "c-root-b".to_owned(),
+                parent_id: None,
+                slug: "home".to_owned(),
+                name: "Home".to_owned(),
+            },
+            Category {
+                id: "c-root-a".to_owned(),
+                parent_id: None,
+                slug: "apparel".to_owned(),
+                name: "Apparel".to_owned(),
+            },
+            Category {
+                id: "c-child-a".to_owned(),
+                parent_id: Some("c-root-a".to_owned()),
+                slug: "hoodies".to_owned(),
+                name: "Hoodies".to_owned(),
+            },
+            Category {
+                id: "c-orphan".to_owned(),
+                parent_id: Some("missing-parent".to_owned()),
+                slug: "misc".to_owned(),
+                name: "Misc".to_owned(),
+            },
+        ];
+        let tree = build_category_tree(&categories);
+        assert_eq!(
+            tree.iter().map(|n| n.slug.as_str()).collect::<Vec<_>>(),
+            vec!["apparel", "home", "misc"]
+        );
+        assert_eq!(
+            tree[0]
+                .children
+                .iter()
+                .map(|n| n.slug.as_str())
+                .collect::<Vec<_>>(),
+            vec!["hoodies", "shirts"]
+        );
+        assert_eq!(tree[1].children, []);
+        assert_eq!(tree[2].children, []);
+    }
+
+    #[test]
+    fn build_category_tree_ignores_duplicate_ids_and_self_parent() {
+        let categories = vec![
+            Category {
+                id: "c-self".to_owned(),
+                parent_id: Some("c-self".to_owned()),
+                slug: "alpha".to_owned(),
+                name: "Alpha".to_owned(),
+            },
+            Category {
+                id: "c-self".to_owned(),
+                parent_id: None,
+                slug: "alpha".to_owned(),
+                name: "Alpha".to_owned(),
+            },
+        ];
+        let tree = build_category_tree(&categories);
+        assert_eq!(tree.len(), 1);
+        assert_eq!(tree[0].id, "c-self");
     }
 }

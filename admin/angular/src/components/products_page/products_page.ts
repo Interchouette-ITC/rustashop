@@ -42,6 +42,12 @@ export class ProductsPage {
   private readonly editingProductId = signal<string | null>(null);
   private readonly confirmDeleteId = signal<string | null>(null);
   private readonly confirmDeleteVariantKey = signal<string | null>(null);
+  private readonly editingCategory = signal(false);
+  private readonly editingCategoryId = signal<string | null>(null);
+  private readonly confirmDeleteCategoryId = signal<string | null>(null);
+  private readonly catNameDraft = signal("");
+  private readonly catSlugDraft = signal("");
+  private readonly catParentDraft = signal("");
 
   private readonly nameDraft = signal("");
   private readonly slugDraft = signal("");
@@ -142,6 +148,9 @@ export class ProductsPage {
         this.categories.set([]);
         this.editing.set(false);
         this.editingProductId.set(null);
+        this.editingCategory.set(false);
+        this.editingCategoryId.set(null);
+        this.confirmDeleteCategoryId.set(null);
         this.errorText.set(null);
         this.noticeText.set(null);
       }
@@ -186,8 +195,176 @@ export class ProductsPage {
     return this.categoryName(catId) || "—";
   }
 
+  protected get isEditingCategory(): boolean {
+    return this.hasToken() && this.editingCategory();
+  }
+
+  protected get hasCategories(): boolean {
+    return this.hasToken() && this.categories().length > 0;
+  }
+
+  protected get emptyCategories(): boolean {
+    return this.hasToken() && !this.isBusy() && this.categories().length === 0 && !this.editingCategory();
+  }
+
+  protected get catEditorTitle(): string {
+    return this.editingCategoryId() ? "Edit category" : "New category";
+  }
+
+  protected get catSaveLabel(): string {
+    return this.editingCategoryId() ? "Save category" : "Create category";
+  }
+
+  protected get catDraftName(): string {
+    return this.catNameDraft();
+  }
+
+  protected get catDraftSlug(): string {
+    return this.catSlugDraft();
+  }
+
+  protected get catDraftParentId(): string {
+    return this.catParentDraft();
+  }
+
+  protected get parentCategoryIds(): string[] {
+    const editingId = this.editingCategoryId();
+    return this.categories()
+      .filter((cat) => cat.id !== editingId)
+      .map((cat) => cat.id);
+  }
+
   protected categoryName(catId: string): string {
     return this.categories().find((cat) => cat.id === catId)?.name ?? "";
+  }
+
+  protected categorySlug(catId: string): string {
+    return this.categories().find((cat) => cat.id === catId)?.slug ?? "";
+  }
+
+  protected categoryParentName(catId: string): string {
+    const parentId = this.categories().find((cat) => cat.id === catId)?.parent_id;
+    if (!parentId) {
+      return "Root";
+    }
+    return this.categoryName(parentId) || "—";
+  }
+
+  protected categoryDeleteLabel(catId: string): string {
+    return this.confirmDeleteCategoryId() === catId ? "Confirm delete" : "Delete";
+  }
+
+  protected startCreateCategory(): void {
+    this.errorText.set(null);
+    this.noticeText.set(null);
+    this.confirmDeleteCategoryId.set(null);
+    this.editingCategoryId.set(null);
+    this.catNameDraft.set("");
+    this.catSlugDraft.set("");
+    this.catParentDraft.set("");
+    this.editingCategory.set(true);
+  }
+
+  protected startEditCategory(catId: string): void {
+    const cat = this.categories().find((item) => item.id === catId);
+    if (!cat) {
+      return;
+    }
+    this.errorText.set(null);
+    this.noticeText.set(null);
+    this.confirmDeleteCategoryId.set(null);
+    this.editingCategoryId.set(cat.id);
+    this.catNameDraft.set(cat.name);
+    this.catSlugDraft.set(cat.slug);
+    this.catParentDraft.set(cat.parent_id ?? "");
+    this.editingCategory.set(true);
+  }
+
+  protected cancelCategoryEdit(): void {
+    this.editingCategory.set(false);
+    this.editingCategoryId.set(null);
+  }
+
+  protected onCatNameInput(ev: Event): void {
+    this.catNameDraft.set((ev.target as HTMLInputElement).value);
+  }
+
+  protected onCatSlugInput(ev: Event): void {
+    this.catSlugDraft.set((ev.target as HTMLInputElement).value);
+  }
+
+  protected onCatParentChange(ev: Event): void {
+    this.catParentDraft.set((ev.target as HTMLSelectElement).value);
+  }
+
+  protected async saveCategory(): Promise<void> {
+    const token = this.tokens.token();
+    if (!token) {
+      return;
+    }
+    const name = this.catNameDraft().trim();
+    if (!name) {
+      this.errorText.set("Category name is required.");
+      return;
+    }
+    const slug = this.catSlugDraft().trim();
+    const parentId = this.catParentDraft().trim() || null;
+    const editingId = this.editingCategoryId();
+    this.isBusy.set(true);
+    this.errorText.set(null);
+    this.noticeText.set(null);
+    try {
+      if (editingId) {
+        await this.api.patchCategory(token, editingId, {
+          name,
+          slug: slug || undefined,
+          parent_id: parentId,
+        });
+        this.noticeText.set("Category updated.");
+      } else {
+        await this.api.createCategory(token, {
+          name,
+          slug: slug || null,
+          parent_id: parentId,
+        });
+        this.noticeText.set("Category created.");
+      }
+      this.editingCategory.set(false);
+      this.editingCategoryId.set(null);
+      await this.loadCatalog(token);
+    } catch (err) {
+      this.errorText.set(formatApiError(err, "Category save failed"));
+    } finally {
+      this.isBusy.set(false);
+    }
+  }
+
+  protected async deleteCategory(catId: string): Promise<void> {
+    const token = this.tokens.token();
+    if (!token) {
+      return;
+    }
+    if (this.confirmDeleteCategoryId() !== catId) {
+      this.confirmDeleteCategoryId.set(catId);
+      return;
+    }
+    this.isBusy.set(true);
+    this.errorText.set(null);
+    this.noticeText.set(null);
+    try {
+      await this.api.deleteCategory(token, catId);
+      this.confirmDeleteCategoryId.set(null);
+      if (this.editingCategoryId() === catId) {
+        this.editingCategory.set(false);
+        this.editingCategoryId.set(null);
+      }
+      this.noticeText.set("Category deleted.");
+      await this.loadCatalog(token);
+    } catch (err) {
+      this.errorText.set(formatApiError(err, "Category delete failed"));
+    } finally {
+      this.isBusy.set(false);
+    }
   }
 
   protected variantSku(key: string): string {

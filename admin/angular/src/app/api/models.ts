@@ -34,6 +34,20 @@ export interface CategoryListDto {
   items: CategoryDto[];
 }
 
+/** Body for creating a category. */
+export interface CreateCategoryRequestDto {
+  name: string;
+  slug?: string | null;
+  parent_id?: string | null;
+}
+
+/** Body for updating or moving a category. */
+export interface PatchCategoryRequestDto {
+  name?: string;
+  slug?: string;
+  parent_id?: string | null;
+}
+
 /** Variant JSON nested under product detail. */
 export interface ProductVariantDto {
   id: string;

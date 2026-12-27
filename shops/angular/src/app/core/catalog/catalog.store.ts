@@ -1,19 +1,50 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 
-import { CatalogApi, type ProductDetailResponse, type ProductResponse } from '../../api';
+import {
+  CatalogApi,
+  type CategoryTreeNodeResponse,
+  type ProductDetailResponse,
+  type ProductResponse,
+} from '../../api';
 import { formatApiError } from '../http/api-error';
 
 export type CatalogSortOrder = 'featured' | 'name-asc' | 'name-desc';
 
+export interface FlatCategoryLink {
+  slug: string;
+  label: string;
+  name: string;
+}
+
+function flattenCategoryTree(
+  nodes: readonly CategoryTreeNodeResponse[],
+  prefix: string[],
+  out: FlatCategoryLink[],
+): void {
+  for (const node of nodes) {
+    const path = [...prefix, node.name];
+    out.push({
+      slug: node.slug,
+      name: node.name,
+      label: path.join(' › '),
+    });
+    if (node.children?.length) {
+      flattenCategoryTree(node.children, path, out);
+    }
+  }
+}
+
 /**
- * Catalog session state (list + last detail + client-side search/sort).
+ * Catalog session state (categories + list + last detail + client-side search/sort).
  * Pages bind signals; HTTP stays in `CatalogApi`.
  */
 @Injectable({ providedIn: 'root' })
 export class CatalogStore {
   private readonly catalogApi = inject(CatalogApi);
 
+  private readonly categoriesSignal = signal<CategoryTreeNodeResponse[]>([]);
+  private readonly activeCategorySlugSignal = signal<string | null>(null);
   private readonly productsSignal = signal<ProductResponse[]>([]);
   private readonly productSignal = signal<ProductDetailResponse | null>(null);
   private readonly loadingListSignal = signal(false);
@@ -22,6 +53,13 @@ export class CatalogStore {
   private readonly searchQuerySignal = signal('');
   private readonly sortOrderSignal = signal<CatalogSortOrder>('featured');
 
+  readonly categories = this.categoriesSignal.asReadonly();
+  readonly flatCategories = computed<FlatCategoryLink[]>(() => {
+    const out: FlatCategoryLink[] = [];
+    flattenCategoryTree(this.categoriesSignal(), [], out);
+    return out;
+  });
+  readonly activeCategorySlug = this.activeCategorySlugSignal.asReadonly();
   readonly products = this.productsSignal.asReadonly();
   readonly product = this.productSignal.asReadonly();
   readonly loadingList = this.loadingListSignal.asReadonly();
@@ -60,12 +98,26 @@ export class CatalogStore {
     this.sortOrderSignal.set(order);
   }
 
-  /** Loads the product list into `products`. */
-  async loadProducts(): Promise<void> {
+  /** Loads the public category tree into `categories`. */
+  async loadCategories(): Promise<void> {
+    try {
+      const body = await firstValueFrom(this.catalogApi.listCategories());
+      this.categoriesSignal.set(body.items);
+    } catch {
+      this.categoriesSignal.set([]);
+    }
+  }
+
+  /** Loads the product list into `products` (optionally scoped to a category slug). */
+  async loadProducts(categorySlug: string | null = null): Promise<void> {
+    this.activeCategorySlugSignal.set(categorySlug);
     this.loadingListSignal.set(true);
     this.errorSignal.set(null);
     try {
-      const body = await firstValueFrom(this.catalogApi.listProducts());
+      const req = categorySlug
+        ? this.catalogApi.listCategoryProducts(categorySlug)
+        : this.catalogApi.listProducts();
+      const body = await firstValueFrom(req);
       this.productsSignal.set(body.items);
     } catch (err) {
       this.productsSignal.set([]);

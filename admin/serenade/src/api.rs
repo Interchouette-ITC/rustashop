@@ -134,6 +134,25 @@ pub struct CategoryListResponse {
     pub items: Vec<Category>,
 }
 
+/// Request body for creating a category.
+#[derive(Clone, Debug, Serialize)]
+pub struct CreateCategoryBody {
+    pub name: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub slug: Option<String>,
+    pub parent_id: Option<String>,
+}
+
+/// Request body for updating or moving a category.
+#[derive(Clone, Debug, Serialize)]
+pub struct PatchCategoryBody {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub slug: Option<String>,
+    pub parent_id: Option<String>,
+}
+
 /// Variant row nested under product detail.
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
 pub struct ProductVariant {
@@ -318,6 +337,65 @@ pub async fn list_categories(token: &str) -> Result<Vec<Category>, String> {
     }
     let body: CategoryListResponse = resp.json().await.map_err(|e| e.to_string())?;
     Ok(body.items)
+}
+
+/// Creates a category.
+///
+/// # Errors
+///
+/// Returns a human-readable error when the request or JSON decode fails.
+pub async fn create_category(token: &str, body: &CreateCategoryBody) -> Result<Category, String> {
+    let resp = Request::post(&admin_url("categories"))
+        .header("Authorization", &format!("Bearer {token}"))
+        .json(body)
+        .map_err(|e| e.to_string())?
+        .send()
+        .await
+        .map_err(|e| e.to_string())?;
+    if !resp.ok() {
+        return Err(read_error("category create", resp).await);
+    }
+    resp.json().await.map_err(|e| e.to_string())
+}
+
+/// Updates or moves a category.
+///
+/// # Errors
+///
+/// Returns a human-readable error when the request or JSON decode fails.
+pub async fn patch_category(
+    token: &str,
+    category_id: &str,
+    body: &PatchCategoryBody,
+) -> Result<Category, String> {
+    let resp = Request::patch(&admin_url(&format!("categories/{category_id}")))
+        .header("Authorization", &format!("Bearer {token}"))
+        .json(body)
+        .map_err(|e| e.to_string())?
+        .send()
+        .await
+        .map_err(|e| e.to_string())?;
+    if !resp.ok() {
+        return Err(read_error("category update", resp).await);
+    }
+    resp.json().await.map_err(|e| e.to_string())
+}
+
+/// Deletes a category.
+///
+/// # Errors
+///
+/// Returns a human-readable error when the request fails.
+pub async fn delete_category(token: &str, category_id: &str) -> Result<(), String> {
+    let resp = Request::delete(&admin_url(&format!("categories/{category_id}")))
+        .header("Authorization", &format!("Bearer {token}"))
+        .send()
+        .await
+        .map_err(|e| e.to_string())?;
+    if !resp.ok() {
+        return Err(read_error("category delete", resp).await);
+    }
+    Ok(())
 }
 
 /// Lists admin products (includes disabled).

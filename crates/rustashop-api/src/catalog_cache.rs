@@ -5,6 +5,7 @@ use std::time::Duration;
 
 use serenade_cache::{ArrayAdapter, ArrayCacheItem, CacheItem, CacheItemPool};
 
+use crate::categories::CategoryTreeResponse;
 use crate::products::{ProductDetailResponse, ProductListResponse};
 
 /// Invalidation tag applied to every catalog list/detail entry.
@@ -62,6 +63,18 @@ impl CatalogCache {
         format!("products:detail:{product_id}")
     }
 
+    /// Cache key for the full public category tree.
+    #[must_use]
+    pub fn category_tree_key() -> String {
+        "categories:tree".to_owned()
+    }
+
+    /// Cache key for products filtered by category slug.
+    #[must_use]
+    pub fn category_products_key(slug: &str, limit: u32, offset: u32) -> String {
+        format!("categories:{slug}:products:{limit}:{offset}")
+    }
+
     /// Returns a cached list page when present.
     #[must_use]
     pub fn get_list(&self, key: &str) -> Option<Arc<ProductListResponse>> {
@@ -81,6 +94,17 @@ impl CatalogCache {
 
     /// Stores a product detail under `key` with the catalog tag.
     pub fn put_detail(&self, key: &str, value: ProductDetailResponse) {
+        self.put_typed(key, value);
+    }
+
+    /// Returns a cached category tree when present.
+    #[must_use]
+    pub fn get_category_tree(&self, key: &str) -> Option<Arc<CategoryTreeResponse>> {
+        self.get_typed(key)
+    }
+
+    /// Stores a category tree under `key` with the catalog tag.
+    pub fn put_category_tree(&self, key: &str, value: CategoryTreeResponse) {
         self.put_typed(key, value);
     }
 

@@ -72,7 +72,9 @@ impl ApiError {
             | DomainError::InvalidSku
             | DomainError::NegativePrice(_)
             | DomainError::NegativeStock(_)
-            | DomainError::MissingVariants => Self::Unprocessable(error.to_string()),
+            | DomainError::MissingVariants
+            | DomainError::InvalidCategoryName
+            | DomainError::InvalidCategorySlug(_) => Self::Unprocessable(error.to_string()),
             DomainError::CartAlreadyCheckedOut => Self::Conflict,
             DomainError::LineNotFound(_) => Self::NotFound,
         }

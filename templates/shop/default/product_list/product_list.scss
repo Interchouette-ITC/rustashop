@@ -201,3 +201,36 @@
     grid-template-columns: 1fr;
   }
 }
+
+.catalog__categories {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.catalog__category-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.35rem 0.85rem;
+  border-radius: var(--rs-radius-pill);
+  border: 1px solid var(--rs-line-strong);
+  background: var(--rs-panel);
+  color: var(--rs-ink);
+  font-size: 0.84rem;
+  font-weight: 600;
+  text-decoration: none;
+  transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
+}
+
+.catalog__category-pill:hover {
+  border-color: var(--rs-orange);
+  color: var(--rs-orange-text);
+  text-decoration: none;
+}
+
+.catalog__category-pill--active {
+  border-color: var(--rs-orange);
+  background: var(--rs-orange-soft);
+  color: var(--rs-orange-text);
+}

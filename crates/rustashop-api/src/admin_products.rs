@@ -1,9 +1,10 @@
 //! Admin catalog CRUD (categories, products, variants) with bearer auth and `OpenAPI` paths.
 
 use rustashop_domain::{
-    Category, Currency, NewProduct, NewProductVariant, ProductRepository, UpdateProduct,
-    UpdateProductVariant, UpsertProductVariant, normalize_optional_text, product_slug,
-    validate_price, validate_product_name, validate_sku, validate_stock,
+    Category, Currency, NewCategory, NewProduct, NewProductVariant, ProductRepository,
+    UpdateCategory, UpdateProduct, UpdateProductVariant, UpsertProductVariant, category_slug,
+    normalize_optional_text, product_slug, validate_category_name, validate_price,
+    validate_product_name, validate_sku, validate_stock,
 };
 use rustashop_persist::CatalogRepository;
 use serde::{Deserialize, Deserializer, Serialize};
@@ -21,7 +22,7 @@ use crate::products::{
     ProductDetailResponse, ProductListResponse, ProductResponse, ProductVariantResponse,
 };
 use crate::realtime::{CartHub, CartRealtimeEvent};
-use crate::request_param::ensure_request_param;
+use crate::request_param::{ensure_request_param, ensure_request_param_opt};
 
 const DEFAULT_LIMIT: u32 = 20;
 const MAX_LIMIT: u32 = 100;
@@ -101,6 +102,78 @@ impl From<Category> for CategoryResponse {
 pub struct CategoryListResponse {
     /// Page of categories.
     pub items: Vec<CategoryResponse>,
+}
+
+/// Body for `POST /v1/{admin_api_prefix}/categories`.
+#[derive(Debug, Clone, Deserialize, ToSchema)]
+#[schema(example = json!({
+    "name": "Home & Living",
+    "slug": "home-living",
+    "parent_id": null
+}))]
+pub struct CreateAdminCategoryRequest {
+    /// Display name (required, non-empty).
+    pub name: String,
+    /// Optional URL slug (derived from `name` when omitted or blank).
+    pub slug: Option<String>,
+    /// Optional parent category UUID.
+    pub parent_id: Option<String>,
+}
+
+impl CreateAdminCategoryRequest {
+    fn try_into_domain(&self) -> Result<NewCategory, ApiError> {
+        ensure_request_param(&self.name)?;
+        ensure_request_param_opt(self.slug.as_deref())?;
+        ensure_request_param_opt(self.parent_id.as_deref())?;
+        NewCategory::try_new(self.parent_id.as_deref(), self.slug.as_deref(), &self.name)
+            .map_err(|error| ApiError::from_domain(&error))
+    }
+}
+
+/// Body for `PUT/PATCH /v1/{admin_api_prefix}/categories/{id}`.
+#[derive(Debug, Default, Clone, Deserialize, ToSchema)]
+#[schema(example = json!({"name": "Kitchenware", "parent_id": null}))]
+pub struct PatchAdminCategoryRequest {
+    /// Updated display name.
+    pub name: Option<String>,
+    /// Updated URL slug (normalized).
+    pub slug: Option<String>,
+    /// Updated parent category UUID (`null` moves to root).
+    #[allow(clippy::option_option)]
+    #[serde(default, deserialize_with = "deserialize_double_option")]
+    #[schema(value_type = Option<String>, nullable = true)]
+    pub parent_id: Option<Option<String>>,
+}
+
+impl PatchAdminCategoryRequest {
+    fn try_into_domain(&self) -> Result<UpdateCategory, ApiError> {
+        let name = match &self.name {
+            None => None,
+            Some(raw) => {
+                ensure_request_param(raw)?;
+                Some(validate_category_name(raw).map_err(|err| ApiError::from_domain(&err))?)
+            }
+        };
+        let slug = match &self.slug {
+            None => None,
+            Some(raw) => {
+                ensure_request_param(raw)?;
+                Some(category_slug(raw).map_err(|err| ApiError::from_domain(&err))?)
+            }
+        };
+        let parent_id = match &self.parent_id {
+            None => None,
+            Some(value) => {
+                ensure_request_param_opt(value.as_deref())?;
+                Some(normalize_optional_text(value.as_deref()))
+            }
+        };
+        Ok(UpdateCategory {
+            parent_id,
+            slug,
+            name,
+        })
+    }
 }
 
 /// Variant payload for product or variant creation.
@@ -390,6 +463,7 @@ fn catalog_persist_error_response(error: &PersistenceError) -> Response {
         let message = match *constraint {
             "product_slug" => "a product with this slug already exists",
             "product_variant_sku" => "a variant with this SKU already exists",
+            "category_slug" => "a category with this slug already exists at this level",
             _ => "conflict",
         };
         return json_response(
@@ -443,6 +517,89 @@ pub async fn list_admin_categories_response(
                 items: categories.into_iter().map(CategoryResponse::from).collect(),
             },
         ),
+        Err(error) => catalog_persist_error_response(&error),
+    }
+}
+
+/// Creates a category and invalidates the catalog cache.
+pub async fn create_admin_category_response(
+    auth: &AdminAuthConfig,
+    bearer: Option<&str>,
+    catalog: &CatalogRepository,
+    body: &[u8],
+    cache: Option<&CatalogCache>,
+) -> Response {
+    if let Err(error) = auth.authorize_bearer(bearer) {
+        return api_error_json_response(&error);
+    }
+    let request = match parse_json_body::<CreateAdminCategoryRequest>(body) {
+        Ok(request) => request,
+        Err(error) => return api_error_json_response(&error),
+    };
+    let input = match request.try_into_domain() {
+        Ok(input) => input,
+        Err(error) => return api_error_json_response(&error),
+    };
+    match catalog.create_category(&input).await {
+        Ok(category) => {
+            invalidate_cache(cache);
+            json_response(201, &CategoryResponse::from(category))
+        }
+        Err(error) => catalog_persist_error_response(&error),
+    }
+}
+
+/// Updates a category (rename, slug, or reparent) and invalidates the catalog cache.
+pub async fn patch_admin_category_response(
+    auth: &AdminAuthConfig,
+    bearer: Option<&str>,
+    catalog: &CatalogRepository,
+    category_id: &str,
+    body: &[u8],
+    cache: Option<&CatalogCache>,
+) -> Response {
+    if let Err(error) = auth.authorize_bearer(bearer) {
+        return api_error_json_response(&error);
+    }
+    if let Err(error) = ensure_request_param(category_id) {
+        return api_error_json_response(&error);
+    }
+    let request = match parse_json_body::<PatchAdminCategoryRequest>(body) {
+        Ok(request) => request,
+        Err(error) => return api_error_json_response(&error),
+    };
+    let patch = match request.try_into_domain() {
+        Ok(patch) => patch,
+        Err(error) => return api_error_json_response(&error),
+    };
+    match catalog.update_category(category_id, &patch).await {
+        Ok(category) => {
+            invalidate_cache(cache);
+            json_response(200, &CategoryResponse::from(category))
+        }
+        Err(error) => catalog_persist_error_response(&error),
+    }
+}
+
+/// Deletes a category (promoting children and uncategorizing products).
+pub async fn delete_admin_category_response(
+    auth: &AdminAuthConfig,
+    bearer: Option<&str>,
+    catalog: &CatalogRepository,
+    category_id: &str,
+    cache: Option<&CatalogCache>,
+) -> Response {
+    if let Err(error) = auth.authorize_bearer(bearer) {
+        return api_error_json_response(&error);
+    }
+    if let Err(error) = ensure_request_param(category_id) {
+        return api_error_json_response(&error);
+    }
+    match catalog.delete_category(category_id).await {
+        Ok(()) => {
+            invalidate_cache(cache);
+            Response::new(204)
+        }
         Err(error) => catalog_persist_error_response(&error),
     }
 }
@@ -690,6 +847,77 @@ pub async fn delete_admin_variant_response(
 #[allow(clippy::missing_const_for_fn)]
 pub fn list_admin_categories() {}
 
+/// `POST /v1/{admin_api_prefix}/categories` `OpenAPI` path (Serenade front).
+#[utoipa::path(
+    post,
+    path = "/v1/{admin_api_prefix}/categories",
+    tag = "admin-products",
+    request_body = CreateAdminCategoryRequest,
+    security(("admin_bearer" = [])),
+    responses(
+        (status = 201, description = "Category created", body = CategoryResponse),
+        (status = 401, description = "Missing or invalid bearer", body = ErrorBody),
+        (status = 409, description = "Duplicate slug at same level", body = ErrorBody),
+        (status = 422, description = "Invalid input", body = ErrorBody)
+    )
+)]
+#[allow(clippy::missing_const_for_fn)]
+pub fn create_admin_category() {}
+
+/// `PUT /v1/{admin_api_prefix}/categories/{id}` `OpenAPI` path (Serenade front).
+#[utoipa::path(
+    put,
+    path = "/v1/{admin_api_prefix}/categories/{id}",
+    tag = "admin-products",
+    params(("id" = String, Path, description = "Category UUID")),
+    request_body = PatchAdminCategoryRequest,
+    security(("admin_bearer" = [])),
+    responses(
+        (status = 200, description = "Category updated", body = CategoryResponse),
+        (status = 401, description = "Missing or invalid bearer", body = ErrorBody),
+        (status = 404, description = "Category not found", body = ErrorBody),
+        (status = 409, description = "Duplicate slug at same level", body = ErrorBody),
+        (status = 422, description = "Invalid input or cycle", body = ErrorBody)
+    )
+)]
+#[allow(clippy::missing_const_for_fn)]
+pub fn put_admin_category() {}
+
+/// `PATCH /v1/{admin_api_prefix}/categories/{id}` `OpenAPI` path (Serenade front).
+#[utoipa::path(
+    patch,
+    path = "/v1/{admin_api_prefix}/categories/{id}",
+    tag = "admin-products",
+    params(("id" = String, Path, description = "Category UUID")),
+    request_body = PatchAdminCategoryRequest,
+    security(("admin_bearer" = [])),
+    responses(
+        (status = 200, description = "Category updated", body = CategoryResponse),
+        (status = 401, description = "Missing or invalid bearer", body = ErrorBody),
+        (status = 404, description = "Category not found", body = ErrorBody),
+        (status = 409, description = "Duplicate slug at same level", body = ErrorBody),
+        (status = 422, description = "Invalid input or cycle", body = ErrorBody)
+    )
+)]
+#[allow(clippy::missing_const_for_fn)]
+pub fn patch_admin_category() {}
+
+/// `DELETE /v1/{admin_api_prefix}/categories/{id}` `OpenAPI` path (Serenade front).
+#[utoipa::path(
+    delete,
+    path = "/v1/{admin_api_prefix}/categories/{id}",
+    tag = "admin-products",
+    params(("id" = String, Path, description = "Category UUID")),
+    security(("admin_bearer" = [])),
+    responses(
+        (status = 204, description = "Category deleted"),
+        (status = 401, description = "Missing or invalid bearer", body = ErrorBody),
+        (status = 404, description = "Category not found", body = ErrorBody)
+    )
+)]
+#[allow(clippy::missing_const_for_fn)]
+pub fn delete_admin_category() {}
+
 /// `GET /v1/{admin_api_prefix}/products` `OpenAPI` path (Serenade front).
 #[utoipa::path(
     get,
@@ -911,6 +1139,10 @@ mod tests {
     #[test]
     fn openapi_stubs_are_callable() {
         list_admin_categories();
+        create_admin_category();
+        put_admin_category();
+        patch_admin_category();
+        delete_admin_category();
         list_admin_products();
         get_admin_product();
         create_admin_product();
@@ -921,6 +1153,51 @@ mod tests {
         put_admin_variant();
         patch_admin_variant();
         delete_admin_variant();
+    }
+}
+
+#[cfg(all(test, feature = "persist-sqlx"))]
+mod category_guard_unit_tests {
+    use super::*;
+    use sqlx::postgres::PgPoolOptions;
+
+    #[actix_web::test]
+    async fn category_handlers_reject_missing_bearer_and_nul_id() {
+        let pool = PgPoolOptions::new()
+            .connect_lazy("postgres://u:p@127.0.0.1:1/db")
+            .expect("lazy pool");
+        let repo = rustashop_persist_sqlx::SqlxCatalogRepository::new(pool);
+        let auth = AdminAuthConfig::from_token("tok");
+        assert_eq!(
+            create_admin_category_response(&auth, None, &repo, b"{}", None)
+                .await
+                .status(),
+            401
+        );
+        assert_eq!(
+            patch_admin_category_response(&auth, None, &repo, "x", b"{}", None)
+                .await
+                .status(),
+            401
+        );
+        assert_eq!(
+            patch_admin_category_response(&auth, Some("tok"), &repo, "a b", b"{}", None)
+                .await
+                .status(),
+            422
+        );
+        assert_eq!(
+            delete_admin_category_response(&auth, None, &repo, "x", None)
+                .await
+                .status(),
+            401
+        );
+        assert_eq!(
+            delete_admin_category_response(&auth, Some("tok"), &repo, "a b", None)
+                .await
+                .status(),
+            422
+        );
     }
 }
 

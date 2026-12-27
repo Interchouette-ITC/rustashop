@@ -353,6 +353,91 @@
         }
       }
     },
+    "/v1/categories": {
+      "get": {
+        "tags": [
+          "categories"
+        ],
+        "summary": "`GET /v1/categories` `OpenAPI` path (served by the Serenade HTTP front controller).",
+        "operationId": "list_categories",
+        "responses": {
+          "200": {
+            "description": "Category tree",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CategoryTreeResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/categories/{slug}/products": {
+      "get": {
+        "tags": [
+          "categories"
+        ],
+        "summary": "`GET /v1/categories/{slug}/products` `OpenAPI` path (served by the Serenade HTTP front controller).",
+        "operationId": "list_category_products",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "description": "Category URL slug",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Maximum rows (capped).",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "description": "Rows to skip.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Enabled products in category subtree",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductListResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Category not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/checkout": {
       "post": {
         "tags": [
@@ -816,6 +901,290 @@
           },
           "401": {
             "description": "Missing or invalid bearer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "admin_bearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "admin-products"
+        ],
+        "summary": "`POST /v1/{admin_api_prefix}/categories` `OpenAPI` path (Serenade front).",
+        "operationId": "create_admin_category",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateAdminCategoryRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Category created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CategoryResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid bearer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Duplicate slug at same level",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "admin_bearer": []
+          }
+        ]
+      }
+    },
+    "/v1/{admin_api_prefix}/categories/{id}": {
+      "put": {
+        "tags": [
+          "admin-products"
+        ],
+        "summary": "`PUT /v1/{admin_api_prefix}/categories/{id}` `OpenAPI` path (Serenade front).",
+        "operationId": "put_admin_category",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Category UUID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PatchAdminCategoryRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Category updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CategoryResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid bearer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Category not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Duplicate slug at same level",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid input or cycle",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "admin_bearer": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "admin-products"
+        ],
+        "summary": "`DELETE /v1/{admin_api_prefix}/categories/{id}` `OpenAPI` path (Serenade front).",
+        "operationId": "delete_admin_category",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Category UUID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Category deleted"
+          },
+          "401": {
+            "description": "Missing or invalid bearer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Category not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "admin_bearer": []
+          }
+        ]
+      },
+      "patch": {
+        "tags": [
+          "admin-products"
+        ],
+        "summary": "`PATCH /v1/{admin_api_prefix}/categories/{id}` `OpenAPI` path (Serenade front).",
+        "operationId": "patch_admin_category",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Category UUID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PatchAdminCategoryRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Category updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CategoryResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid bearer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Category not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Duplicate slug at same level",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid input or cycle",
             "content": {
               "application/json": {
                 "schema": {
@@ -2383,6 +2752,67 @@
           }
         }
       },
+      "CategoryTreeNodeResponse": {
+        "type": "object",
+        "description": "Nested category node returned by `GET /v1/categories`.",
+        "required": [
+          "id",
+          "slug",
+          "name",
+          "children"
+        ],
+        "properties": {
+          "children": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CategoryTreeNodeResponse"
+            },
+            "description": "Child categories ordered by slug."
+          },
+          "id": {
+            "type": "string",
+            "description": "Stable identifier."
+          },
+          "name": {
+            "type": "string",
+            "description": "Display name."
+          },
+          "parent_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Optional parent category id."
+          },
+          "slug": {
+            "type": "string",
+            "description": "URL slug unique within the parent."
+          }
+        },
+        "example": {
+          "children": [],
+          "id": "11111111-1111-1111-1111-111111111111",
+          "name": "Apparel",
+          "parent_id": null,
+          "slug": "apparel"
+        }
+      },
+      "CategoryTreeResponse": {
+        "type": "object",
+        "description": "Tree payload for `GET /v1/categories`.",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CategoryTreeNodeResponse"
+            },
+            "description": "Root category nodes (each with nested `children`)."
+          }
+        }
+      },
       "CheckoutRequest": {
         "type": "object",
         "description": "Body for `POST /v1/checkout`.",
@@ -2425,6 +2855,38 @@
             "$ref": "#/components/schemas/SandboxJobResponse",
             "description": "Job after commit."
           }
+        }
+      },
+      "CreateAdminCategoryRequest": {
+        "type": "object",
+        "description": "Body for `POST /v1/{admin_api_prefix}/categories`.",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Display name (required, non-empty)."
+          },
+          "parent_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Optional parent category UUID."
+          },
+          "slug": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Optional URL slug (derived from `name` when omitted or blank)."
+          }
+        },
+        "example": {
+          "name": "Home & Living",
+          "parent_id": null,
+          "slug": "home-living"
         }
       },
       "CreateAdminProductRequest": {
@@ -2792,6 +3254,37 @@
             "$ref": "#/components/schemas/MoneyResponse",
             "description": "Payable total."
           }
+        }
+      },
+      "PatchAdminCategoryRequest": {
+        "type": "object",
+        "description": "Body for `PUT/PATCH /v1/{admin_api_prefix}/categories/{id}`.",
+        "properties": {
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Updated display name."
+          },
+          "parent_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Updated parent category UUID (`null` moves to root)."
+          },
+          "slug": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Updated URL slug (normalized)."
+          }
+        },
+        "example": {
+          "name": "Kitchenware",
+          "parent_id": null
         }
       },
       "PatchAdminProductRequest": {
@@ -3416,6 +3909,10 @@
     {
       "name": "products",
       "description": "Storefront catalog"
+    },
+    {
+      "name": "categories",
+      "description": "Storefront category tree and filtering"
     },
     {
       "name": "carts",

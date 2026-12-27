@@ -25,6 +25,8 @@ export {
   ORDER_STATUSES,
   type CategoryDto,
   type CategoryListDto,
+  type CreateCategoryRequestDto,
+  type PatchCategoryRequestDto,
   type CreateProductRequestDto,
   type CreateVariantRequestDto,
   type MoneyDto,

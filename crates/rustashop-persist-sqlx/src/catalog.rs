@@ -1,9 +1,10 @@
 //! `SQLx` catalog repositories (reads and admin CRUD writes).
 
 use rustashop_domain::{
-    Category, CategoryRepository, Currency, Money, NewProduct, NewProductVariant, Product,
-    ProductRepository, ProductVariant, UpdateProduct, UpdateProductVariant, UpsertProductVariant,
-    normalize_optional_text, product_slug, validate_price, validate_product_name, validate_sku,
+    Category, CategoryRepository, Currency, Money, NewCategory, NewProduct, NewProductVariant,
+    Product, ProductRepository, ProductVariant, UpdateCategory, UpdateProduct,
+    UpdateProductVariant, UpsertProductVariant, category_slug, normalize_optional_text,
+    product_slug, validate_category_name, validate_price, validate_product_name, validate_sku,
     validate_stock,
 };
 use serenade_contracts::{PageRequest, PersistenceError};
@@ -42,6 +43,190 @@ impl SqlxCatalogRepository {
         .await
         .map_err(|error| map_db_error(&error))?;
         Ok(rows.into_iter().map(CategoryRow::into_category).collect())
+    }
+
+    /// Lists all categories (unbounded) ordered by slug for building the public tree.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PersistenceError`] on query failure.
+    pub async fn list_category_tree_rows(&self) -> Result<Vec<Category>, PersistenceError> {
+        let rows = sqlx::query_as::<_, CategoryRow>(
+            "SELECT id::text AS id, parent_id::text AS parent_id, slug, name
+             FROM category ORDER BY slug, id",
+        )
+        .fetch_all(&self.pool)
+        .await
+        .map_err(|error| map_db_error(&error))?;
+        Ok(rows.into_iter().map(CategoryRow::into_category).collect())
+    }
+
+    /// Lists enabled products belonging to the category matching `slug` or any descendant.
+    ///
+    /// Returns `Ok(None)` when no category with `slug` exists.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PersistenceError`] on query failure.
+    pub async fn list_enabled_products_by_category_slug(
+        &self,
+        slug: &str,
+        page: PageRequest,
+    ) -> Result<Option<Vec<Product>>, PersistenceError> {
+        let exists =
+            sqlx::query_scalar::<_, bool>("SELECT EXISTS(SELECT 1 FROM category WHERE slug = $1)")
+                .bind(slug)
+                .fetch_one(&self.pool)
+                .await
+                .map_err(|error| map_db_error(&error))?;
+        if !exists {
+            return Ok(None);
+        }
+        let rows = sqlx::query_as::<_, ProductRow>(
+            "WITH RECURSIVE subtree AS (
+                SELECT id FROM category WHERE slug = $1
+                UNION
+                SELECT c.id FROM category c JOIN subtree s ON c.parent_id = s.id
+             )
+             SELECT p.id::text AS id, p.category_id::text AS category_id, p.slug, p.name,
+                    p.description, p.enabled
+             FROM product p
+             JOIN subtree s ON p.category_id = s.id
+             WHERE p.enabled = TRUE
+             ORDER BY p.slug
+             LIMIT $2 OFFSET $3",
+        )
+        .bind(slug)
+        .bind(i64::from(page.limit))
+        .bind(i64::from(page.offset))
+        .fetch_all(&self.pool)
+        .await
+        .map_err(|error| map_db_error(&error))?;
+        Ok(Some(
+            rows.into_iter().map(ProductRow::into_product).collect(),
+        ))
+    }
+
+    /// Creates a new category.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PersistenceError`] when the parent does not exist, the slug conflicts
+    /// at the same level, or the query fails.
+    pub async fn create_category(&self, input: &NewCategory) -> Result<Category, PersistenceError> {
+        let mut tx = self.pool.begin().await.map_err(|error| internal(&error))?;
+        if let Some(parent_id) = input.parent_id.as_deref() {
+            ensure_category_exists_tx(&mut tx, parent_id).await?;
+        }
+        let row = sqlx::query_as::<_, CategoryRow>(
+            "INSERT INTO category (parent_id, slug, name)
+             VALUES ($1::uuid, $2, $3)
+             RETURNING id::text AS id, parent_id::text AS parent_id, slug, name",
+        )
+        .bind(input.parent_id.as_deref())
+        .bind(&input.slug)
+        .bind(&input.name)
+        .fetch_one(&mut *tx)
+        .await
+        .map_err(|error| map_catalog_db_error(&error))?;
+        tx.commit().await.map_err(|error| internal(&error))?;
+        Ok(row.into_category())
+    }
+
+    /// Updates a category (rename, slug change, or reparent/move).
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PersistenceError::NotFound`] when missing, [`PersistenceError::InvalidInput`]
+    /// on invalid parent or cycle, [`PersistenceError::Conflict`] on duplicate slug at level,
+    /// or [`PersistenceError::Internal`] on database failure.
+    pub async fn update_category(
+        &self,
+        category_id: &str,
+        patch: &UpdateCategory,
+    ) -> Result<Category, PersistenceError> {
+        let mut tx = self.pool.begin().await.map_err(|error| internal(&error))?;
+        let all_rows = sqlx::query_as::<_, CategoryRow>(
+            "SELECT id::text AS id, parent_id::text AS parent_id, slug, name
+             FROM category
+             WHERE ($1::uuid IS NOT NULL)",
+        )
+        .bind(category_id)
+        .fetch_all(&mut *tx)
+        .await
+        .map_err(|error| map_db_error(&error))?;
+        let all: Vec<Category> = all_rows
+            .into_iter()
+            .map(CategoryRow::into_category)
+            .collect();
+        let existing = all
+            .iter()
+            .find(|cat| cat.id == category_id)
+            .cloned()
+            .ok_or_else(|| PersistenceError::NotFound {
+                entity: "category",
+                id: category_id.to_owned(),
+            })?;
+
+        let parent_id = match &patch.parent_id {
+            None => existing.parent_id,
+            Some(None) => None,
+            Some(Some(raw)) => match normalize_optional_text(Some(raw.as_str())) {
+                None => None,
+                Some(pid) => {
+                    validate_category_parent(&all, category_id, &pid)?;
+                    Some(pid)
+                }
+            },
+        };
+        let name = match &patch.name {
+            None => existing.name,
+            Some(raw) => {
+                validate_category_name(raw).map_err(|err| invalid_input(&err.to_string()))?
+            }
+        };
+        let slug = match &patch.slug {
+            None => existing.slug,
+            Some(raw) => category_slug(raw).map_err(|err| invalid_input(&err.to_string()))?,
+        };
+
+        let updated = sqlx::query_as::<_, CategoryRow>(
+            "UPDATE category
+             SET parent_id = $2::uuid, slug = $3, name = $4, updated_at = NOW()
+             WHERE id = $1::uuid
+             RETURNING id::text AS id, parent_id::text AS parent_id, slug, name",
+        )
+        .bind(category_id)
+        .bind(parent_id.as_deref())
+        .bind(&slug)
+        .bind(&name)
+        .fetch_one(&mut *tx)
+        .await
+        .map_err(|error| map_catalog_db_error(&error))?
+        .into_category();
+
+        tx.commit().await.map_err(|error| internal(&error))?;
+        Ok(updated)
+    }
+
+    /// Deletes a category. Child categories become roots and products become uncategorized.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PersistenceError::NotFound`] when missing or database errors.
+    pub async fn delete_category(&self, category_id: &str) -> Result<(), PersistenceError> {
+        let result = sqlx::query("DELETE FROM category WHERE id = $1::uuid")
+            .bind(category_id)
+            .execute(&self.pool)
+            .await
+            .map_err(|error| map_db_error(&error))?;
+        if result.rows_affected() == 0 {
+            return Err(PersistenceError::NotFound {
+                entity: "category",
+                id: category_id.to_owned(),
+            });
+        }
+        Ok(())
     }
 
     /// Lists all products for admin (includes disabled), slug order.
@@ -413,6 +598,36 @@ impl SqlxCatalogRepository {
     }
 }
 
+fn validate_category_parent(
+    all: &[Category],
+    category_id: &str,
+    new_parent_id: &str,
+) -> Result<(), PersistenceError> {
+    if new_parent_id == category_id {
+        return Err(invalid_input("category cannot be its own parent"));
+    }
+    if !all.iter().any(|cat| cat.id == new_parent_id) {
+        return Err(invalid_input(&format!(
+            "category `{new_parent_id}` not found"
+        )));
+    }
+    let mut stack = vec![category_id];
+    let mut seen = std::collections::HashSet::from([category_id]);
+    while let Some(current) = stack.pop() {
+        for cat in all {
+            if cat.parent_id.as_deref() == Some(current) && seen.insert(cat.id.as_str()) {
+                if cat.id == new_parent_id {
+                    return Err(invalid_input(
+                        "cannot move a category inside its own descendant",
+                    ));
+                }
+                stack.push(cat.id.as_str());
+            }
+        }
+    }
+    Ok(())
+}
+
 async fn ensure_category_exists_tx(
     tx: &mut Transaction<'_, Postgres>,
     category_id: &str,
@@ -638,6 +853,9 @@ fn map_catalog_db_error(error: &sqlx::Error) -> PersistenceError {
                 let constraint = match db.constraint() {
                     Some("product_slug_key") => "product_slug",
                     Some("product_variant_sku_key") => "product_variant_sku",
+                    Some("category_slug_parent_unique" | "category_root_slug_idx") => {
+                        "category_slug"
+                    }
                     _ => "catalog_unique",
                 };
                 return PersistenceError::Conflict { constraint };

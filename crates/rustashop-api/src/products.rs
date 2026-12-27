@@ -170,7 +170,7 @@ pub struct ProductListResponse {
     pub items: Vec<ProductResponse>,
 }
 
-fn page_request(query: &ListProductsQuery) -> PageRequest {
+pub fn page_request(query: &ListProductsQuery) -> PageRequest {
     let limit = query.limit.unwrap_or(DEFAULT_LIMIT).clamp(1, MAX_LIMIT);
     let offset = query.offset.unwrap_or(0);
     PageRequest { limit, offset }
