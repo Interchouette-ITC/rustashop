@@ -516,6 +516,165 @@ pub async fn delete_variant(token: &str, product_id: &str, variant_id: &str) -> 
     Ok(())
 }
 
+/// Product image metadata returned by media routes.
+#[derive(Clone, Debug, Default, Deserialize)]
+pub struct ProductMedia {
+    pub id: String,
+    pub url: String,
+    #[serde(default)]
+    pub alt_text: Option<String>,
+    #[serde(default)]
+    pub is_cover: bool,
+}
+
+#[derive(Debug, Deserialize)]
+struct ProductMediaList {
+    items: Vec<ProductMedia>,
+}
+
+/// Resolves an API-relative media path for image sources.
+#[must_use]
+pub fn media_src(path: &str) -> String {
+    if path.starts_with("http://") || path.starts_with("https://") {
+        return path.to_owned();
+    }
+    format!("{}{path}", api_base().trim_end_matches('/'))
+}
+
+fn media_url(product_id: &str) -> String {
+    admin_url(&format!("products/{product_id}/media"))
+}
+
+/// Lists images of a product.
+///
+/// # Errors
+///
+/// Returns a human-readable error when the request or JSON decode fails.
+pub async fn list_product_media(token: &str, product_id: &str) -> Result<Vec<ProductMedia>, String> {
+    let resp = Request::get(&media_url(product_id))
+        .header("Authorization", &format!("Bearer {token}"))
+        .send()
+        .await
+        .map_err(|e| e.to_string())?;
+    if !resp.ok() {
+        return Err(read_error("media list", resp).await);
+    }
+    let list: ProductMediaList = resp.json().await.map_err(|e| e.to_string())?;
+    Ok(list.items)
+}
+
+/// Uploads one image (multipart) with optional alt text.
+///
+/// # Errors
+///
+/// Returns a human-readable error when the form cannot be built or the upload fails.
+pub async fn upload_product_media(
+    token: &str,
+    product_id: &str,
+    file: &web_sys::File,
+    alt_text: &str,
+) -> Result<(), String> {
+    let form = web_sys::FormData::new().map_err(|_| "FormData unavailable".to_owned())?;
+    form.append_with_blob_and_filename("file", file, &file.name())
+        .map_err(|_| "cannot attach file".to_owned())?;
+    if !alt_text.trim().is_empty() {
+        form.append_with_str("alt_text", alt_text.trim())
+            .map_err(|_| "cannot attach alt text".to_owned())?;
+    }
+    let resp = Request::post(&media_url(product_id))
+        .header("Authorization", &format!("Bearer {token}"))
+        .body(form)
+        .map_err(|e| e.to_string())?
+        .send()
+        .await
+        .map_err(|e| e.to_string())?;
+    if !resp.ok() {
+        return Err(read_error("media upload", resp).await);
+    }
+    Ok(())
+}
+
+/// Updates alt text (Some(None) clears) and/or cover flag.
+///
+/// # Errors
+///
+/// Returns a human-readable error when the request fails.
+pub async fn patch_product_media(
+    token: &str,
+    product_id: &str,
+    media_id: &str,
+    body: &serde_json::Value,
+) -> Result<(), String> {
+    let resp = Request::patch(&format!("{}/{media_id}", media_url(product_id)))
+        .header("Authorization", &format!("Bearer {token}"))
+        .json(body)
+        .map_err(|e| e.to_string())?
+        .send()
+        .await
+        .map_err(|e| e.to_string())?;
+    if !resp.ok() {
+        return Err(read_error("media update", resp).await);
+    }
+    Ok(())
+}
+
+/// Reorders images of a product.
+///
+/// # Errors
+///
+/// Returns a human-readable error when the request fails.
+pub async fn reorder_product_media(
+    token: &str,
+    product_id: &str,
+    ids: &[String],
+) -> Result<Vec<ProductMedia>, String> {
+    let resp = Request::patch(&media_url(product_id))
+        .header("Authorization", &format!("Bearer {token}"))
+        .json(&serde_json::json!({ "ids": ids }))
+        .map_err(|e| e.to_string())?
+        .send()
+        .await
+        .map_err(|e| e.to_string())?;
+    if !resp.ok() {
+        return Err(read_error("media reorder", resp).await);
+    }
+    let list: ProductMediaList = resp.json().await.map_err(|e| e.to_string())?;
+    Ok(list.items)
+}
+
+/// Deletes one image.
+///
+/// # Errors
+///
+/// Returns a human-readable error when the request fails.
+pub async fn delete_product_media(
+    token: &str,
+    product_id: &str,
+    media_id: &str,
+) -> Result<(), String> {
+    let resp = Request::delete(&format!("{}/{media_id}", media_url(product_id)))
+        .header("Authorization", &format!("Bearer {token}"))
+        .send()
+        .await
+        .map_err(|e| e.to_string())?;
+    if !resp.ok() {
+        return Err(read_error("media delete", resp).await);
+    }
+    Ok(())
+}
+
+/// Reads the first file selected in the upload input, if any.
+#[must_use]
+pub fn selected_media_file() -> Option<web_sys::File> {
+    use wasm_bindgen::JsCast;
+    let input = web_sys::window()?
+        .document()?
+        .get_element_by_id("rs-media-file")?
+        .dyn_into::<web_sys::HtmlInputElement>()
+        .ok()?;
+    input.files()?.get(0)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -567,3 +726,4 @@ mod tests {
         assert_eq!(product.slug, "mug");
     }
 }
+

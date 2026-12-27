@@ -96,6 +96,13 @@ const INSTALL_CHECK_DB_ROUTE: &str = "install_check_db";
 const INSTALL_COMPLETE_ROUTE: &str = "install_complete";
 const INSTALL_FORM_GET_ROUTE: &str = "install_form_get";
 const INSTALL_FORM_POST_ROUTE: &str = "install_form_post";
+const LIST_PRODUCT_MEDIA_ROUTE: &str = "list_product_media";
+const GET_MEDIA_ROUTE: &str = "get_media";
+const LIST_ADMIN_PRODUCT_MEDIA_ROUTE: &str = "list_admin_product_media";
+const UPLOAD_ADMIN_PRODUCT_MEDIA_ROUTE: &str = "upload_admin_product_media";
+const REORDER_ADMIN_PRODUCT_MEDIA_ROUTE: &str = "reorder_admin_product_media";
+const PATCH_ADMIN_PRODUCT_MEDIA_ROUTE: &str = "patch_admin_product_media";
+const DELETE_ADMIN_PRODUCT_MEDIA_ROUTE: &str = "delete_admin_product_media";
 const SESSION_STATUS_ROUTE: &str = "session_status";
 const SESSION_LOGIN_GET_ROUTE: &str = "session_login_get";
 const SESSION_LOGIN_POST_ROUTE: &str = "session_login_post";
@@ -132,6 +139,8 @@ pub struct CommerceFrontConfig {
     pub order_mailer: Option<OrderMailer>,
     /// Shared readiness flag for `GET /readyz` (flip before HTTP drain).
     pub readiness: Readiness,
+    /// Local storage for product images.
+    pub media_store: crate::media::MediaStore,
 }
 
 impl CommerceFrontConfig {
@@ -155,6 +164,7 @@ impl CommerceFrontConfig {
             )),
             order_mailer: Some(OrderMailer::null()),
             readiness: Readiness::new(),
+            media_store: crate::media::MediaStore::from_env(),
         }
     }
 }
@@ -190,6 +200,8 @@ pub fn commerce_http_kernel(config: CommerceFrontConfig) -> AsyncHttpKernel {
         let slug = request.attributes().get::<String>("slug").cloned();
         let line_id = request.attributes().get::<String>("line_id").cloned();
         let variant_id = request.attributes().get::<String>("variant_id").cloned();
+        let media_id = request.attributes().get::<String>("media_id").cloned();
+        let content_type = request.headers().get("content-type").map(str::to_owned);
         let body = request.body().to_vec();
         let idempotency = idempotency_key_from_headers(request.headers());
         let bearer = bearer_from_headers(request.headers());
@@ -205,6 +217,8 @@ pub fn commerce_http_kernel(config: CommerceFrontConfig) -> AsyncHttpKernel {
                         slug: slug.as_deref(),
                         line_id: line_id.as_deref(),
                         variant_id: variant_id.as_deref(),
+                        media_id: media_id.as_deref(),
+                        content_type: content_type.as_deref(),
                         body: &body,
                         idempotency: idempotency.as_deref(),
                         bearer: bearer.as_deref(),
@@ -232,6 +246,8 @@ struct DispatchInput<'req> {
     slug: Option<&'req str>,
     line_id: Option<&'req str>,
     variant_id: Option<&'req str>,
+    media_id: Option<&'req str>,
+    content_type: Option<&'req str>,
     body: &'req [u8],
     idempotency: Option<&'req str>,
     bearer: Option<&'req str>,
@@ -249,6 +265,7 @@ fn is_public_mutating_route(route_name: &str) -> bool {
     )
 }
 
+#[allow(clippy::too_many_lines)]
 async fn dispatch_route(
     route_name: &str,
     config: &CommerceFrontConfig,
@@ -338,6 +355,20 @@ async fn dispatch_route(
             )
             .await
         }
+        LIST_PRODUCT_MEDIA_ROUTE => match (config.catalog.as_ref(), input.id) {
+            (Some(catalog), Some(id)) => {
+                crate::media::list_product_media_response(catalog, id).await
+            }
+            (None, _) => api_error_json_response(&ApiError::Internal),
+            _ => api_error_json_response(&ApiError::NotFound),
+        },
+        GET_MEDIA_ROUTE => match (config.catalog.as_ref(), input.id) {
+            (Some(catalog), Some(id)) => {
+                crate::media::serve_media_response(catalog, &config.media_store, id).await
+            }
+            (None, _) => api_error_json_response(&ApiError::Internal),
+            _ => api_error_json_response(&ApiError::NotFound),
+        },
         OPENAPI_ROUTE => openapi_json_response(),
         _ => dispatch_operator_route(route_name, config, &input).await,
     }
@@ -365,6 +396,13 @@ async fn dispatch_operator_route(
         | PATCH_ADMIN_VARIANT_ROUTE
         | DELETE_ADMIN_VARIANT_ROUTE => {
             dispatch_admin_catalog_route(route_name, config, input).await
+        }
+        LIST_ADMIN_PRODUCT_MEDIA_ROUTE
+        | UPLOAD_ADMIN_PRODUCT_MEDIA_ROUTE
+        | REORDER_ADMIN_PRODUCT_MEDIA_ROUTE
+        | PATCH_ADMIN_PRODUCT_MEDIA_ROUTE
+        | DELETE_ADMIN_PRODUCT_MEDIA_ROUTE => {
+            dispatch_admin_media_route(route_name, config, input).await
         }
         LIST_ADMIN_ORDERS_ROUTE => {
             list_admin_orders_via_catalog(
@@ -682,17 +720,7 @@ async fn dispatch_admin_catalog_route(
             )
             .await
         }
-        DELETE_ADMIN_PRODUCT_ROUTE => {
-            delete_admin_product_via_catalog(
-                &config.admin_auth,
-                input.bearer,
-                config.catalog.as_ref(),
-                config.catalog_cache.as_ref(),
-                config.cart_hub.as_ref(),
-                input.id,
-            )
-            .await
-        }
+        DELETE_ADMIN_PRODUCT_ROUTE => delete_admin_product_with_media(config, input).await,
         CREATE_ADMIN_VARIANT_ROUTE => {
             create_admin_variant_via_catalog(
                 &config.admin_auth,
@@ -1240,6 +1268,7 @@ fn add_admin_and_ops_routes(collection: &mut RouteCollection, admin_prefix: &str
         ))
         .expect("openapi route");
     add_admin_catalog_routes(collection, admin_prefix);
+    add_media_routes(collection, admin_prefix);
     add_sandbox_admin_routes(collection, admin_prefix);
     add_ai_admin_routes(collection, admin_prefix);
     add_install_and_session_routes(collection);
@@ -1607,9 +1636,17 @@ fn configure_admin_catalog_routes(cfg: &mut actix_web::web::ServiceConfig, admin
     );
 }
 
+#[allow(clippy::too_many_lines)]
 /// Registers Serenade-fronted routes on an Actix config (compose with leftover Actix commerce).
 pub fn configure_serenade_front(cfg: &mut actix_web::web::ServiceConfig, admin_prefix: &str) {
     configure_admin_catalog_routes(cfg, admin_prefix);
+    let media = format!("/v1/{admin_prefix}/products/{{id}}/media");
+    let media_item = format!("/v1/{admin_prefix}/products/{{id}}/media/{{media_id}}");
+    cfg.route(&media, actix_web::web::get().to(serenade_dispatch))
+        .route(&media, actix_web::web::post().to(serenade_dispatch))
+        .route(&media, actix_web::web::patch().to(serenade_dispatch))
+        .route(&media_item, actix_web::web::patch().to(serenade_dispatch))
+        .route(&media_item, actix_web::web::delete().to(serenade_dispatch));
     let admin_orders = format!("/v1/{admin_prefix}/orders");
     let admin_order = format!("/v1/{admin_prefix}/orders/{{id}}");
     let sandbox_jobs = format!("/v1/{admin_prefix}/sandbox/jobs");
@@ -1634,6 +1671,14 @@ pub fn configure_serenade_front(cfg: &mut actix_web::web::ServiceConfig, admin_p
         )
         .route(
             "/v1/categories/{slug}/products",
+            actix_web::web::get().to(serenade_dispatch),
+        )
+        .route(
+            "/v1/products/{id}/media",
+            actix_web::web::get().to(serenade_dispatch),
+        )
+        .route(
+            "/v1/media/{id}",
             actix_web::web::get().to(serenade_dispatch),
         )
         .route("/v1/carts", actix_web::web::post().to(serenade_dispatch))
@@ -1697,6 +1742,140 @@ pub fn configure_serenade_front(cfg: &mut actix_web::web::ServiceConfig, admin_p
             actix_web::web::post().to(serenade_dispatch),
         )
         .route("/__orphan", actix_web::web::get().to(serenade_dispatch));
+}
+
+fn add_media_routes(collection: &mut RouteCollection, admin_prefix: &str) {
+    collection
+        .add(Route::with_method(
+            LIST_PRODUCT_MEDIA_ROUTE,
+            "/v1/products/{id}/media",
+            Method::Get,
+        ))
+        .expect("list product media route");
+    collection
+        .add(Route::with_method(
+            GET_MEDIA_ROUTE,
+            "/v1/media/{id}",
+            Method::Get,
+        ))
+        .expect("get media route");
+    let media = format!("/v1/{admin_prefix}/products/{{id}}/media");
+    let media_item = format!("/v1/{admin_prefix}/products/{{id}}/media/{{media_id}}");
+    for (name, path, method) in [
+        (LIST_ADMIN_PRODUCT_MEDIA_ROUTE, &media, Method::Get),
+        (UPLOAD_ADMIN_PRODUCT_MEDIA_ROUTE, &media, Method::Post),
+        (REORDER_ADMIN_PRODUCT_MEDIA_ROUTE, &media, Method::Patch),
+        (PATCH_ADMIN_PRODUCT_MEDIA_ROUTE, &media_item, Method::Patch),
+        (
+            DELETE_ADMIN_PRODUCT_MEDIA_ROUTE,
+            &media_item,
+            Method::Delete,
+        ),
+    ] {
+        collection
+            .add(Route::with_method(name, path, method))
+            .expect("admin media route");
+    }
+}
+
+async fn dispatch_admin_media_route(
+    route_name: &str,
+    config: &CommerceFrontConfig,
+    input: &DispatchInput<'_>,
+) -> Response {
+    let auth = &config.admin_auth;
+    if let Err(error) = auth.authorize_bearer(input.bearer) {
+        return api_error_json_response(&error);
+    }
+    let Some(catalog) = config.catalog.as_ref() else {
+        return api_error_json_response(&ApiError::Internal);
+    };
+    let Some(product_id) = input.id else {
+        return api_error_json_response(&ApiError::NotFound);
+    };
+    let cache = config.catalog_cache.as_ref();
+    let store = &config.media_store;
+    let media_id = input.media_id.unwrap_or("");
+    match route_name {
+        LIST_ADMIN_PRODUCT_MEDIA_ROUTE => {
+            crate::media::list_product_media_response(catalog, product_id).await
+        }
+        UPLOAD_ADMIN_PRODUCT_MEDIA_ROUTE => {
+            crate::media::upload_product_media_response(
+                auth,
+                input.bearer,
+                catalog,
+                store,
+                product_id,
+                input.content_type,
+                input.body,
+                cache,
+            )
+            .await
+        }
+        REORDER_ADMIN_PRODUCT_MEDIA_ROUTE => {
+            crate::media::reorder_product_media_response(
+                auth,
+                input.bearer,
+                catalog,
+                product_id,
+                input.body,
+                cache,
+            )
+            .await
+        }
+        PATCH_ADMIN_PRODUCT_MEDIA_ROUTE => {
+            crate::media::patch_product_media_response(
+                auth,
+                input.bearer,
+                catalog,
+                product_id,
+                media_id,
+                input.body,
+                cache,
+            )
+            .await
+        }
+        _ => {
+            crate::media::delete_product_media_response(
+                auth,
+                input.bearer,
+                catalog,
+                store,
+                product_id,
+                media_id,
+                cache,
+            )
+            .await
+        }
+    }
+}
+
+/// Deletes an admin product and removes its image files from the media volume.
+async fn delete_admin_product_with_media(
+    config: &CommerceFrontConfig,
+    input: &DispatchInput<'_>,
+) -> Response {
+    let keys = match (config.catalog.as_ref(), input.id) {
+        (Some(catalog), Some(id)) => catalog
+            .list_product_media_keys(id)
+            .await
+            .unwrap_or_default(),
+        _ => Vec::new(),
+    };
+    let response = delete_admin_product_via_catalog(
+        &config.admin_auth,
+        input.bearer,
+        config.catalog.as_ref(),
+        config.catalog_cache.as_ref(),
+        config.cart_hub.as_ref(),
+        input.id,
+    )
+    .await;
+    if response.status() == 204 {
+        crate::media::remove_media_files(&config.media_store, &keys);
+    }
+    response
 }
 
 #[cfg(test)]
@@ -2398,6 +2577,8 @@ mod tests {
             idempotency: None,
             bearer: None,
             client_key: "anon",
+            media_id: None,
+            content_type: None,
         };
         let response = dispatch_sandbox_route("not_sandbox", &config, &input).await;
         assert_eq!(response.status(), 404);
@@ -2469,6 +2650,8 @@ mod tests {
             idempotency: None,
             bearer: Some("tok"),
             client_key: "anon",
+            media_id: None,
+            content_type: None,
         };
         let response = dispatch_sandbox_route(CREATE_SANDBOX_JOB_ROUTE, &config, &input).await;
         assert_eq!(response.status(), 202);
@@ -2621,6 +2804,8 @@ mod tests {
             idempotency: None,
             bearer: Some("tok"),
             client_key: "anon",
+            media_id: None,
+            content_type: None,
         };
         let discarded =
             dispatch_sandbox_route(DISCARD_SANDBOX_JOB_ROUTE, &config, &discard_input).await;
@@ -2636,6 +2821,8 @@ mod tests {
             idempotency: None,
             bearer: Some("tok"),
             client_key: "anon",
+            media_id: None,
+            content_type: None,
         };
         // Catalog missing → Internal before NotFound on job.
         let committed =
@@ -2721,6 +2908,8 @@ mod tests {
             idempotency: None,
             bearer: None,
             client_key: "anon",
+            media_id: None,
+            content_type: None,
         };
         let input_ok = DispatchInput {
             bearer: Some("tok"),
@@ -2854,6 +3043,51 @@ mod tests {
     }
 
     #[cfg(feature = "persist-sqlx")]
+    async fn assert_media_routes_without_id_are_404(
+        cfg: &CommerceFrontConfig,
+        input_no_id: &DispatchInput<'_>,
+    ) {
+        for route in [LIST_PRODUCT_MEDIA_ROUTE, GET_MEDIA_ROUTE] {
+            assert_eq!(
+                dispatch_route(
+                    route,
+                    cfg,
+                    DispatchInput {
+                        slug: None,
+                        query: None,
+                        id: None,
+                        line_id: None,
+                        variant_id: None,
+                        body: b"{}",
+                        idempotency: None,
+                        bearer: Some("tok"),
+                        client_key: "anon",
+                        media_id: None,
+                        content_type: None,
+                    },
+                )
+                .await
+                .status(),
+                404
+            );
+        }
+        for route in [
+            LIST_ADMIN_PRODUCT_MEDIA_ROUTE,
+            UPLOAD_ADMIN_PRODUCT_MEDIA_ROUTE,
+            REORDER_ADMIN_PRODUCT_MEDIA_ROUTE,
+            PATCH_ADMIN_PRODUCT_MEDIA_ROUTE,
+            DELETE_ADMIN_PRODUCT_MEDIA_ROUTE,
+        ] {
+            assert_eq!(
+                dispatch_admin_media_route(route, cfg, input_no_id)
+                    .await
+                    .status(),
+                404
+            );
+        }
+    }
+
+    #[cfg(feature = "persist-sqlx")]
     #[tokio::test]
     async fn dispatch_admin_catalog_crud_happy_path_and_missing_ids() {
         use rustashop_persist_sqlx::{SqlxCatalogRepository, migrate, seed_catalog};
@@ -2896,6 +3130,8 @@ mod tests {
             idempotency: None,
             bearer: Some("tok"),
             client_key: "anon",
+            media_id: None,
+            content_type: None,
         };
         let input_no_id = DispatchInput {
             id: None,
@@ -2940,6 +3176,7 @@ mod tests {
             200
         );
         assert_admin_catalog_crud_flow(&cfg, &input_ok).await;
+        assert_media_routes_without_id_are_404(&cfg, &input_no_id).await;
         sqlx::query("SELECT pg_advisory_unlock(874_521)")
             .execute(&pool)
             .await

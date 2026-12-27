@@ -203,6 +203,16 @@ impl Host for ProductListHost {
             "productDescription" => self.product_field(arg, |product| {
                 product.description.clone().unwrap_or_default()
             }),
+            "productImageSrc" => self.product_field(arg, |product| {
+                crate::api::cover_image(&product.images)
+                    .map_or_else(String::new, |image| crate::api::media_url(&image.url))
+            }),
+            "productImageAlt" => self.product_field(arg, |product| {
+                crate::api::cover_image(&product.images)
+                    .and_then(|image| image.alt_text.clone())
+                    .filter(|alt| !alt.is_empty())
+                    .unwrap_or_else(|| product.name.clone())
+            }),
             "productMonogram" => self.product_field(arg, |product| product_monogram(&product.name)),
             "productVisualClass" => self.product_field(arg, |product| {
                 let seed = if product.slug.is_empty() {

@@ -234,3 +234,10 @@
   background: var(--rs-orange-soft);
   color: var(--rs-orange-text);
 }
+
+.catalog-card__image {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+}

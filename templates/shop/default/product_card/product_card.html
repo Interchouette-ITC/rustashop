@@ -1,8 +1,12 @@
 <article class="product-card">
   <a [attr.href]="detailHref" class="product-card__media" tabindex="-1" aria-hidden="true">
+    @if (imageSrc) {
+    <img class="product-card__image" [src]="imageSrc" [alt]="imageAlt" loading="lazy" />
+    } @else {
     <div class="rs-visual rs-visual--tone-0">
       <span class="rs-visual__glyph">{{ monogram }}</span>
     </div>
+    }
   </a>
   <div class="product-card__body">
     <p class="product-card__slug rs-mono">{{ slug }}</p>

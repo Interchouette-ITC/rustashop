@@ -38,6 +38,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/products/{id}/media": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** `GET …/products/{id}/media` `OpenAPI` path. */
+        get: operations["list_admin_product_media"];
+        put?: never;
+        /** `POST …/products/{id}/media` `OpenAPI` path. */
+        post: operations["upload_admin_product_media"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** `PATCH …/products/{id}/media` `OpenAPI` path. */
+        patch: operations["reorder_admin_product_media"];
+        trace?: never;
+    };
+    "/v1/admin/products/{id}/media/{media_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** `DELETE …/products/{id}/media/{media_id}` `OpenAPI` path. */
+        delete: operations["delete_admin_product_media"];
+        options?: never;
+        head?: never;
+        /** `PATCH …/products/{id}/media/{media_id}` `OpenAPI` path. */
+        patch: operations["patch_admin_product_media"];
+        trace?: never;
+    };
     "/v1/ai/tools": {
         parameters: {
             query?: never;
@@ -175,6 +212,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/media/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** `GET /v1/media/{id}` `OpenAPI` path. */
+        get: operations["get_media"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/products": {
         parameters: {
             query?: never;
@@ -201,6 +255,23 @@ export interface paths {
         };
         /** `GET /v1/products/{id}` `OpenAPI` path (served by the Serenade HTTP front controller). */
         get: operations["get_product"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/products/{id}/media": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** `GET /v1/products/{id}/media` `OpenAPI` path. */
+        get: operations["list_product_media"];
         put?: never;
         post?: never;
         delete?: never;
@@ -985,6 +1056,13 @@ export interface components {
              */
             status: string;
         };
+        /** @description JSON body for `PATCH …/products/{id}/media/{media_id}`. */
+        PatchProductMediaRequest: {
+            /** @description New alt text; `null` clears it; absent leaves it unchanged. */
+            alt_text?: string | null;
+            /** @description `true` makes this image the cover. */
+            is_cover?: boolean | null;
+        };
         /** @description Product detail including purchasable variants. */
         ProductDetailResponse: {
             /** @description Optional category id. */
@@ -995,6 +1073,8 @@ export interface components {
             enabled: boolean;
             /** @description Stable identifier. */
             id: string;
+            /** @description Product images ordered by position (cover flagged with `is_cover`). */
+            images?: components["schemas"]["ProductMediaResponse"][];
             /** @description Display name. */
             name: string;
             /** @description Unique URL slug. */
@@ -1006,6 +1086,39 @@ export interface components {
         ProductListResponse: {
             /** @description Page of products. */
             items: components["schemas"]["ProductResponse"][];
+        };
+        /** @description List payload for product media routes. */
+        ProductMediaListResponse: {
+            /** @description Images ordered by position. */
+            items: components["schemas"]["ProductMediaResponse"][];
+        };
+        /** @description Image metadata returned by media routes. */
+        ProductMediaResponse: {
+            /** @description Optional alternative text. */
+            alt_text?: string | null;
+            /**
+             * Format: int64
+             * @description File size in bytes.
+             */
+            byte_size: number;
+            /** @description Stable identifier. */
+            id: string;
+            /** @description Whether this image is the product cover. */
+            is_cover: boolean;
+            /** @description Detected image MIME type. */
+            mime_type: string;
+            /**
+             * Format: int32
+             * @description Display order (ascending).
+             */
+            position: number;
+            /** @description Owning product id. */
+            product_id: string;
+            /**
+             * @description Public URL path of the image bytes (relative to the API root).
+             * @example /v1/media/33333333-3333-3333-3333-333333333331
+             */
+            url: string;
         };
         /**
          * @description Product JSON returned by list routes (no variants).
@@ -1033,6 +1146,8 @@ export interface components {
              * @example 22222222-2222-2222-2222-222222222221
              */
             id: string;
+            /** @description Product images ordered by position (cover flagged with `is_cover`). */
+            images?: components["schemas"]["ProductMediaResponse"][];
             /**
              * @description Display name.
              * @example Hoodie
@@ -1061,6 +1176,11 @@ export interface components {
              * @description Available stock quantity.
              */
             stock_quantity: number;
+        };
+        /** @description JSON body for `PATCH …/products/{id}/media` (reorder). */
+        ReorderProductMediaRequest: {
+            /** @description Every image id of the product, in the desired display order. */
+            ids: string[];
         };
         /** @description Adjustment JSON for admin. */
         SandboxAdjustmentResponse: {
@@ -1278,6 +1398,235 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    list_admin_product_media: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Product id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Product images */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductMediaListResponse"];
+                };
+            };
+            /** @description Missing or invalid admin bearer */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Product not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    upload_admin_product_media: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Product id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        /** @description Fields: file (JPEG, PNG, WebP, or GIF, max 5 MiB), alt_text, is_cover */
+        requestBody?: {
+            content: {
+                "multipart/form-data": unknown;
+            };
+        };
+        responses: {
+            /** @description Image stored */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductMediaResponse"];
+                };
+            };
+            /** @description Missing or invalid admin bearer */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Product not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Invalid upload */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    reorder_admin_product_media: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Product id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReorderProductMediaRequest"];
+            };
+        };
+        responses: {
+            /** @description Images in the new order */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductMediaListResponse"];
+                };
+            };
+            /** @description Missing or invalid admin bearer */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description ids is not a permutation */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    delete_admin_product_media: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Product id */
+                id: string;
+                /** @description Media id */
+                media_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Image deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Missing or invalid admin bearer */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Image not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    patch_admin_product_media: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Product id */
+                id: string;
+                /** @description Media id */
+                media_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PatchProductMediaRequest"];
+            };
+        };
+        responses: {
+            /** @description Updated image */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductMediaResponse"];
+                };
+            };
+            /** @description Missing or invalid admin bearer */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Image not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
             };
         };
     };
@@ -1652,6 +2001,38 @@ export interface operations {
             };
         };
     };
+    get_media: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Media id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Image bytes */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/*": unknown;
+                };
+            };
+            /** @description Image not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     list_products: {
         parameters: {
             query?: {
@@ -1736,6 +2117,38 @@ export interface operations {
                 };
             };
             /** @description Unknown id */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    list_product_media: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Product id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Product images */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductMediaListResponse"];
+                };
+            };
+            /** @description Product not found */
             404: {
                 headers: {
                     [name: string]: unknown;

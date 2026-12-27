@@ -7,6 +7,7 @@ mod ai_tools;
 mod cart;
 mod catalog;
 mod error;
+mod media;
 mod money;
 mod order;
 mod order_workflow;
@@ -25,6 +26,10 @@ pub use catalog::{
     validate_price, validate_product_name, validate_sku, validate_stock,
 };
 pub use error::DomainError;
+pub use media::{
+    MEDIA_ALT_MAX_CHARS, MEDIA_MAX_BYTES, MEDIA_MIME_TYPES, NewProductMedia, ProductMedia,
+    UpdateProductMedia, cover_media, detect_image_mime, media_extension, validate_alt_text,
+};
 pub use money::{Currency, Money};
 pub use order::{Order, OrderLine, OrderState, PAYMENT_STATUS_PENDING};
 pub use order_workflow::{assert_order_transition, order_definition};

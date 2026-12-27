@@ -111,6 +111,8 @@ pub fn ProductsPage() -> impl IntoView {
     let cat_name_draft = RwSignal::new(String::new());
     let cat_slug_draft = RwSignal::new(String::new());
     let cat_parent_draft = RwSignal::new(String::new());
+    let media = RwSignal::new(Vec::<api::ProductMedia>::new());
+    let media_alt_draft = RwSignal::new(String::new());
 
     Effect::new(move |_| {
         head.set_products();
@@ -153,6 +155,8 @@ pub fn ProductsPage() -> impl IntoView {
             cat_name_draft: cat_name_draft.get(),
             cat_slug_draft: cat_slug_draft.get(),
             cat_parent_draft: cat_parent_draft.get(),
+            media: media.get(),
+            media_alt_draft: media_alt_draft.get(),
             state: PageSignals {
                 tokens,
                 products,
@@ -177,6 +181,8 @@ pub fn ProductsPage() -> impl IntoView {
                 cat_name_draft,
                 cat_slug_draft,
                 cat_parent_draft,
+                media,
+                media_alt_draft,
             },
         }))
     }
@@ -207,6 +213,8 @@ struct PageSignals {
     cat_name_draft: RwSignal<String>,
     cat_slug_draft: RwSignal<String>,
     cat_parent_draft: RwSignal<String>,
+    media: RwSignal<Vec<api::ProductMedia>>,
+    media_alt_draft: RwSignal<String>,
 }
 
 fn spawn_reload(
@@ -269,6 +277,9 @@ fn spawn_start_edit(s: &PageSignals, id: String) {
                         .collect(),
                 );
                 s.editing.set(true);
+                if let Ok(items) = api::list_product_media(&token, &id).await {
+                    s.media.set(items);
+                }
             }
             Err(msg) => s.error.set(Some(msg)),
         }
@@ -625,8 +636,121 @@ struct ProductsPageHost {
     cat_name_draft: String,
     cat_slug_draft: String,
     cat_parent_draft: String,
+    media: Vec<api::ProductMedia>,
+    media_alt_draft: String,
     state: PageSignals,
 }
+
+
+enum MediaAction {
+    Upload,
+    SetCover(String),
+    SetAlt(String, String),
+    Move(String, i32),
+    Delete(String),
+}
+
+#[allow(clippy::large_types_passed_by_value)]
+fn spawn_media_action(s: PageSignals, action: MediaAction) {
+    let token = s.tokens.token.get();
+    let Some(product_id) = s.editing_product_id.get() else {
+        return;
+    };
+    if token.is_empty() {
+        return;
+    }
+    let file = if matches!(action, MediaAction::Upload) {
+        let file = api::selected_media_file();
+        if file.is_none() {
+            s.error.set(Some("Choose an image file to upload.".to_owned()));
+            return;
+        }
+        file
+    } else {
+        None
+    };
+    s.busy.set(true);
+    s.error.set(None);
+    leptos::task::spawn_local(async move {
+        let result: Result<Option<Vec<api::ProductMedia>>, String> = match action {
+            MediaAction::Upload => {
+                let alt = s.media_alt_draft.get();
+                match file {
+                    Some(file) => api::upload_product_media(&token, &product_id, &file, &alt)
+                        .await
+                        .map(|()| {
+                            s.media_alt_draft.set(String::new());
+                            s.notice.set(Some("Image uploaded.".to_owned()));
+                            None
+                        }),
+                    None => Ok(None),
+                }
+            }
+            MediaAction::SetCover(id) => api::patch_product_media(
+                &token,
+                &product_id,
+                &id,
+                &serde_json::json!({ "is_cover": true }),
+            )
+            .await
+            .map(|()| None),
+            MediaAction::SetAlt(id, alt) => {
+                let value = if alt.trim().is_empty() {
+                    serde_json::Value::Null
+                } else {
+                    serde_json::Value::String(alt.trim().to_owned())
+                };
+                api::patch_product_media(
+                    &token,
+                    &product_id,
+                    &id,
+                    &serde_json::json!({ "alt_text": value }),
+                )
+                .await
+                .map(|()| None)
+            }
+            MediaAction::Move(id, delta) => {
+                let mut ids: Vec<String> = s.media.get().iter().map(|m| m.id.clone()).collect();
+                let index = ids.iter().position(|item| item == &id);
+                match index {
+                    Some(index)
+                        if (delta < 0 && index > 0)
+                            || (delta > 0 && index + 1 < ids.len()) =>
+                    {
+                        let target = if delta < 0 { index - 1 } else { index + 1 };
+                        ids.swap(index, target);
+                        api::reorder_product_media(&token, &product_id, &ids)
+                            .await
+                            .map(Some)
+                    }
+                    _ => Ok(Some(s.media.get())),
+                }
+            }
+            MediaAction::Delete(id) => api::delete_product_media(&token, &product_id, &id)
+                .await
+                .map(|()| {
+                    s.notice.set(Some("Image deleted.".to_owned()));
+                    None
+                }),
+        };
+        match result {
+            Ok(Some(items)) => s.media.set(items),
+            Ok(None) => match api::list_product_media(&token, &product_id).await {
+                Ok(items) => s.media.set(items),
+                Err(err) => s.error.set(Some(err)),
+            },
+            Err(err) => s.error.set(Some(err)),
+        }
+        s.busy.set(false);
+    });
+}
+
+impl ProductsPageHost {
+    fn media_by_id(&self, id: &str) -> Option<&api::ProductMedia> {
+        self.media.iter().find(|item| item.id == id)
+    }
+}
+
 
 impl ProductsPageHost {
     fn products_map(&self) -> HashMap<&str, &Product> {
@@ -687,6 +811,15 @@ impl Host for ProductsPageHost {
             )),
             "hasProducts" => Some(Value::Bool(self.has_token && !empty)),
             "isEditing" => Some(Value::Bool(self.has_token && self.editing)),
+            "isEditingExisting" => Some(Value::Bool(
+                self.editing && self.editing_product_id.is_some(),
+            )),
+            "mediaIds" => Some(Value::List(
+                self.media.iter().map(|item| Value::Str(item.id.clone())).collect(),
+            )),
+            "hasMedia" => Some(Value::Bool(!self.media.is_empty())),
+            "emptyMedia" => Some(Value::Bool(self.media.is_empty())),
+            "mediaAltDraft" => Some(Value::Str(self.media_alt_draft.clone())),
             "editorTitle" => Some(Value::Str(if self.editing_product_id.is_some() {
                 "Edit product".to_owned()
             } else {
@@ -752,7 +885,56 @@ impl Host for ProductsPageHost {
     #[allow(clippy::too_many_lines)]
     fn call(&mut self, name: &str, args: &[Value]) -> Result<Value, HostError> {
         let id = args.first().and_then(Value::as_str).unwrap_or("");
+        let media_id = id.to_owned();
         match name {
+            "mediaSrc" => {
+                Ok(Value::Str(
+                    self.media_by_id(&media_id)
+                        .map_or_else(String::new, |item| api::media_src(&item.url)),
+                ))
+            }
+            "mediaAlt" => {
+                Ok(Value::Str(
+                    self.media_by_id(&media_id)
+                        .and_then(|item| item.alt_text.clone())
+                        .unwrap_or_default(),
+                ))
+            }
+            "mediaIsCover" => {
+                Ok(Value::Bool(
+                    self.media_by_id(&media_id).is_some_and(|item| item.is_cover),
+                ))
+            }
+            "onMediaFileChange" => Ok(Value::Unit),
+            "onMediaAltInput" => {
+                self.state.media_alt_draft.set(event_value(args, 0));
+                Ok(Value::Unit)
+            }
+            "onMediaAltChange" => {
+                let alt = event_value(args, 1);
+                spawn_media_action(self.state, MediaAction::SetAlt(media_id, alt));
+                Ok(Value::Unit)
+            }
+            "uploadMedia" => {
+                spawn_media_action(self.state, MediaAction::Upload);
+                Ok(Value::Unit)
+            }
+            "setMediaCover" => {
+                spawn_media_action(self.state, MediaAction::SetCover(media_id));
+                Ok(Value::Unit)
+            }
+            "moveMediaUp" => {
+                spawn_media_action(self.state, MediaAction::Move(media_id, -1));
+                Ok(Value::Unit)
+            }
+            "moveMediaDown" => {
+                spawn_media_action(self.state, MediaAction::Move(media_id, 1));
+                Ok(Value::Unit)
+            }
+            "deleteMedia" => {
+                spawn_media_action(self.state, MediaAction::Delete(media_id));
+                Ok(Value::Unit)
+            }
             "productName" => Ok(self.product_str(id, |p| p.name.clone())),
             "productSlug" => Ok(self.product_str(id, |p| p.slug.clone())),
             "productEnabled" => Ok(self.product_str(id, |p| {
@@ -971,7 +1153,7 @@ impl Host for ProductsPageHost {
             "removeVariantRow" => {
                 let row = self.variant_drafts.iter().find(|item| item.key == id);
                 let Some(row) = row else {
-                    return Ok(Value::Unit);
+                    return Ok(Value::Unit)
                 };
                 match row.id.clone() {
                     None => {

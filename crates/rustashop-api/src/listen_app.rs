@@ -54,6 +54,8 @@ pub fn commerce_app(
     let sandbox_ws_path = format!("/v1/{}/sandbox/jobs/{{id}}/ws", data.admin_prefix);
     let order_ws_path = format!("/v1/{}/orders/{{id}}/ws", data.admin_prefix);
     let app = App::new()
+        // Product image uploads (multipart, up to 5 MiB plus framing).
+        .app_data(web::PayloadConfig::new(6 * 1024 * 1024))
         .app_data(data.kernel)
         .app_data(data.cart_hub)
         .app_data(data.order_hub)

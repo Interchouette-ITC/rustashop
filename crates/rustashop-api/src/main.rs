@@ -235,6 +235,7 @@ async fn run() -> std::io::Result<()> {
         public_rate_limiter: Some(PublicWriteRateLimiter::from_env()),
         order_mailer: Some(OrderMailer::from_env()),
         readiness: readiness.clone(),
+        media_store: rustashop_api::MediaStore::from_env(),
     });
 
     let bound = bind_commerce_server(

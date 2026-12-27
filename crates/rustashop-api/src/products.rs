@@ -79,6 +79,9 @@ pub struct ProductResponse {
     /// Whether the product is offered for sale.
     #[schema(example = true)]
     pub enabled: bool,
+    /// Product images ordered by position (cover flagged with `is_cover`).
+    #[serde(default)]
+    pub images: Vec<crate::media::ProductMediaResponse>,
 }
 
 impl From<Product> for ProductResponse {
@@ -90,6 +93,7 @@ impl From<Product> for ProductResponse {
             name: product.name,
             description: product.description,
             enabled: product.enabled,
+            images: Vec::new(),
         }
     }
 }
@@ -142,6 +146,9 @@ pub struct ProductDetailResponse {
     pub description: Option<String>,
     /// Whether the product is offered for sale.
     pub enabled: bool,
+    /// Product images ordered by position (cover flagged with `is_cover`).
+    #[serde(default)]
+    pub images: Vec<crate::media::ProductMediaResponse>,
     /// Purchasable SKUs for this product.
     pub variants: Vec<ProductVariantResponse>,
 }
@@ -155,6 +162,7 @@ impl ProductDetailResponse {
             name: product.name,
             description: product.description,
             enabled: product.enabled,
+            images: Vec::new(),
             variants: variants
                 .into_iter()
                 .map(ProductVariantResponse::from)
@@ -191,9 +199,12 @@ pub async fn list_products_response(
     }
     match ProductRepository::list(catalog, page).await {
         Ok(items) => {
-            let body = ProductListResponse {
+            let mut body = ProductListResponse {
                 items: items.into_iter().map(ProductResponse::from).collect(),
             };
+            if let Err(error) = attach_list_images(catalog, &mut body.items).await {
+                return api_error_json_response(&ApiError::from_persist(&error));
+            }
             if let Some(cache) = cache {
                 cache.put_list(&cache_key, body.clone());
             }
@@ -228,7 +239,16 @@ pub async fn get_product_response(
     };
     match catalog.list_variants_for_product(&id).await {
         Ok(variants) => {
-            let body = ProductDetailResponse::from_parts(product, variants);
+            let mut body = ProductDetailResponse::from_parts(product, variants);
+            match catalog.list_product_media(&id).await {
+                Ok(images) => {
+                    body.images = images
+                        .into_iter()
+                        .map(crate::media::ProductMediaResponse::from)
+                        .collect();
+                }
+                Err(error) => return api_error_json_response(&ApiError::from_persist(&error)),
+            }
             if let Some(cache) = cache {
                 cache.put_detail(&cache_key, body.clone());
             }
@@ -290,6 +310,22 @@ pub fn list_products() {}
 )]
 #[allow(clippy::missing_const_for_fn)]
 pub fn get_product() {}
+
+/// Loads images for a page of products in one query and attaches them.
+pub async fn attach_list_images(
+    catalog: &CatalogRepository,
+    items: &mut [ProductResponse],
+) -> Result<(), serenade_contracts::PersistenceError> {
+    let ids: Vec<String> = items.iter().map(|item| item.id.clone()).collect();
+    let mut grouped =
+        crate::media::group_media_by_product(catalog.list_media_for_products(&ids).await?);
+    for item in items.iter_mut() {
+        if let Some(images) = grouped.remove(&item.id) {
+            item.images = images;
+        }
+    }
+    Ok(())
+}
 
 #[cfg(test)]
 mod tests {

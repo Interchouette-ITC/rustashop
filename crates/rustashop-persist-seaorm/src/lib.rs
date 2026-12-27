@@ -4,6 +4,7 @@ pub mod cart;
 pub mod catalog;
 pub mod checkout;
 pub mod entities;
+pub mod media;
 pub mod migration;
 pub mod orders;
 pub mod param;

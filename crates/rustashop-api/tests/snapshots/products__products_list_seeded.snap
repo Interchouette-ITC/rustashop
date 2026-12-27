@@ -1,5 +1,6 @@
 ---
 source: crates/rustashop-api/tests/products.rs
+assertion_line: 36
 expression: list
 ---
 {
@@ -10,7 +11,8 @@ expression: list
       "slug": "hoodie",
       "name": "Hoodie",
       "description": "Cotton hoodie",
-      "enabled": true
+      "enabled": true,
+      "images": []
     },
     {
       "id": "22222222-2222-2222-2222-222222222222",
@@ -18,7 +20,8 @@ expression: list
       "slug": "mug",
       "name": "Mug",
       "description": "Ceramic mug",
-      "enabled": true
+      "enabled": true,
+      "images": []
     },
     {
       "id": "22222222-2222-2222-2222-222222222223",
@@ -26,7 +29,8 @@ expression: list
       "slug": "tote",
       "name": "Tote",
       "description": "Canvas tote",
-      "enabled": true
+      "enabled": true,
+      "images": []
     }
   ]
 }

@@ -101,6 +101,36 @@ impl Money {
     }
 }
 
+
+/// Product image metadata embedded in product payloads.
+#[derive(Clone, Debug, Default, Deserialize)]
+pub struct ProductImage {
+    pub id: String,
+    pub url: String,
+    #[serde(default)]
+    pub alt_text: Option<String>,
+    #[serde(default)]
+    pub is_cover: bool,
+}
+
+/// Resolves an API-relative media path against the API base.
+#[must_use]
+pub fn media_url(path: &str) -> String {
+    if path.starts_with("http://") || path.starts_with("https://") {
+        return path.to_owned();
+    }
+    url_with_base(&api_base(), path)
+}
+
+/// Picks the cover image, or the first image.
+#[must_use]
+pub fn cover_image(images: &[ProductImage]) -> Option<&ProductImage> {
+    images
+        .iter()
+        .find(|image| image.is_cover)
+        .or_else(|| images.first())
+}
+
 /// Catalog product row from `GET /v1/products`.
 #[derive(Clone, Debug, Deserialize)]
 pub struct Product {
@@ -109,6 +139,8 @@ pub struct Product {
     pub name: String,
     pub description: Option<String>,
     pub enabled: bool,
+    #[serde(default)]
+    pub images: Vec<ProductImage>,
 }
 
 impl Product {
@@ -167,6 +199,8 @@ pub struct ProductDetail {
     pub name: String,
     pub description: Option<String>,
     pub enabled: bool,
+    #[serde(default)]
+    pub images: Vec<ProductImage>,
     pub variants: Vec<ProductVariant>,
 }
 
@@ -443,6 +477,7 @@ mod tests {
     #[test]
     fn product_listing_flags() {
         let listed = Product {
+            images: Vec::new(),
             id: "1".into(),
             slug: "a".into(),
             name: "A".into(),
@@ -451,6 +486,7 @@ mod tests {
         };
         assert!(listed.is_listed());
         let detail = ProductDetail {
+            images: Vec::new(),
             id: "1".into(),
             slug: "a".into(),
             name: "A".into(),

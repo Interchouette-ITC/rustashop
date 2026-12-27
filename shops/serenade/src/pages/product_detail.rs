@@ -24,6 +24,7 @@ pub fn ProductDetailPage() -> impl IntoView {
     let notice = RwSignal::new(None::<String>);
     let selected_variant = RwSignal::new(String::new());
     let quantity = RwSignal::new(1_i32);
+    let selected_image = RwSignal::new(String::new());
     let adding = RwSignal::new(false);
 
     Effect::new(move |_| {
@@ -85,6 +86,7 @@ pub fn ProductDetailPage() -> impl IntoView {
             selected_variant,
             quantity,
             adding,
+            selected_image,
             cart_busy: cart.busy.get(),
             add_line: Box::new(add_line),
         }))
@@ -106,6 +108,7 @@ struct ProductDetailHost {
     selected_variant: RwSignal<String>,
     quantity: RwSignal<i32>,
     adding: RwSignal<bool>,
+    selected_image: RwSignal<String>,
     cart_busy: bool,
     add_line: Box<dyn Fn()>,
 }
@@ -115,6 +118,32 @@ impl ProductDetailHost {
         self.product
             .as_ref()
             .map_or(&[], |product| product.variants.as_slice())
+    }
+
+    fn images(&self) -> &[crate::api::ProductImage] {
+        self.product
+            .as_ref()
+            .map_or(&[], |product| product.images.as_slice())
+    }
+
+    fn current_image(&self) -> Option<&crate::api::ProductImage> {
+        let images = self.images();
+        let selected = self.selected_image.get();
+        images
+            .iter()
+            .find(|image| image.id == selected)
+            .or_else(|| crate::api::cover_image(images))
+    }
+
+    fn image_alt(&self, image: Option<&crate::api::ProductImage>) -> String {
+        image
+            .and_then(|image| image.alt_text.clone())
+            .filter(|alt| !alt.is_empty())
+            .unwrap_or_else(|| {
+                self.product
+                    .as_ref()
+                    .map_or_default(|product| product.name.clone())
+            })
     }
 
     fn variant_map(&self) -> HashMap<&str, &ProductVariant> {
@@ -135,6 +164,19 @@ impl Host for ProductDetailHost {
             "hasProduct" => Some(Value::Bool(product.is_some())),
             "productName" => Some(Value::Str(product.map_or_default(|p| p.name.clone()))),
             "productSlug" => Some(Value::Str(product.map_or_default(|p| p.slug.clone()))),
+            "hasImages" => Some(Value::Bool(!self.images().is_empty())),
+            "hasMultipleImages" => Some(Value::Bool(self.images().len() > 1)),
+            "imageIds" => Some(Value::List(
+                self.images()
+                    .iter()
+                    .map(|image| Value::Str(image.id.clone()))
+                    .collect(),
+            )),
+            "selectedImageSrc" => Some(Value::Str(
+                self.current_image()
+                    .map_or_else(String::new, |image| crate::api::media_url(&image.url)),
+            )),
+            "selectedImageAlt" => Some(Value::Str(self.image_alt(self.current_image()))),
             "productMonogram" => Some(Value::Str(
                 product.map_or_default(|p| product_monogram(&p.name)),
             )),
@@ -225,6 +267,40 @@ impl Host for ProductDetailHost {
 
     fn call(&mut self, name: &str, args: &[Value]) -> Result<Value, HostError> {
         match name {
+            "imageSrc" => {
+                let id = args.first().and_then(Value::as_str).unwrap_or("");
+                Ok(Value::Str(
+                    self.images()
+                        .iter()
+                        .find(|image| image.id == id)
+                        .map_or_else(String::new, |image| crate::api::media_url(&image.url)),
+                ))
+            }
+            "imageAlt" => {
+                let id = args.first().and_then(Value::as_str).unwrap_or("");
+                let image = self.images().iter().find(|image| image.id == id);
+                Ok(Value::Str(self.image_alt(image)))
+            }
+            "imageSelected" => {
+                let id = args.first().and_then(Value::as_str).unwrap_or("");
+                Ok(Value::Bool(
+                    self.current_image().is_some_and(|image| image.id == id),
+                ))
+            }
+            "imageThumbClass" => {
+                let id = args.first().and_then(Value::as_str).unwrap_or("");
+                let active = self.current_image().is_some_and(|image| image.id == id);
+                Ok(Value::Str(if active {
+                    "detail__thumb detail__thumb--active".to_owned()
+                } else {
+                    "detail__thumb".to_owned()
+                }))
+            }
+            "selectImage" => {
+                let id = args.first().and_then(Value::as_str).unwrap_or("");
+                self.selected_image.set(id.to_owned());
+                Ok(Value::Unit)
+            }
             "variantLabel" => {
                 let id = args.first().and_then(Value::as_str).unwrap_or("");
                 let label = self

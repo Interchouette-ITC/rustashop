@@ -19,6 +19,7 @@ mod install_env;
 mod install_fs;
 mod install_routes;
 mod listen_app;
+mod media;
 mod model_providers;
 mod openapi;
 pub mod order_mail;
@@ -77,6 +78,10 @@ pub use install_fs::{
     INSTALL_DIR_NAME, INSTALL_OFF_DIR_NAME, ROOT_ENV, install_artefacts_present, shop_root,
 };
 pub use listen_app::{BoundCommerce, CommerceListenData, bind_commerce_server, commerce_app};
+pub use media::{
+    MediaStore, ProductMediaListResponse, ProductMediaResponse,
+    media_dir_from_env as media_store_dir_from_env,
+};
 pub use model_providers::{
     AiCredentialSource, AiProviderCatalogItem, AiProviderStatus, AiProviderTestRequest,
     AiProviderTestResponse, AiProvidersCatalogResponse, AiProvidersStatusResponse,

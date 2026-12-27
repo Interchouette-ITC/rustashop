@@ -3,6 +3,7 @@ import { ActivatedRoute } from '@angular/router';
 import { Subscription } from 'rxjs';
 
 import { CatalogStore, type CatalogSortOrder } from '@rustashop/shop-core';
+import { mediaUrl } from '../../app/api/media-url';
 import { productMonogram, productVisualClass } from '@rustashop/shop-shared';
 import {
   template as productListTpl,
@@ -173,6 +174,20 @@ export class ProductListPage implements OnInit, OnDestroy {
 
   protected productDescription(id: string): string {
     return this.catalog.products().find((product) => product.id === id)?.description ?? '';
+  }
+
+  private coverImage(id: string) {
+    const images = this.catalog.products().find((product) => product.id === id)?.images ?? [];
+    return images.find((image) => image.is_cover) ?? images[0];
+  }
+
+  protected productImageSrc(id: string): string {
+    const cover = this.coverImage(id);
+    return cover ? mediaUrl(cover.url) : '';
+  }
+
+  protected productImageAlt(id: string): string {
+    return this.coverImage(id)?.alt_text || this.productName(id);
   }
 
   protected productMonogram(id: string): string {
