@@ -1,7 +1,9 @@
 import { Component, effect, inject, signal } from "@angular/core";
 
 import {
+  AdminMediaApi,
   AdminProductsApi,
+  type ProductMediaDto,
   type CategoryDto,
   type ProductDto,
   type ProductVariantDto,
@@ -31,6 +33,7 @@ interface VariantDraft {
 })
 export class ProductsPage {
   private readonly api = inject(AdminProductsApi);
+  private readonly mediaApi = inject(AdminMediaApi);
   private readonly tokens = inject(AdminTokenStore);
 
   private readonly products = signal<ProductDto[]>([]);
@@ -56,6 +59,9 @@ export class ProductsPage {
   private readonly enabledDraft = signal(true);
   private readonly variantDrafts = signal<VariantDraft[]>([]);
   private nextVariantKey = 1;
+  private readonly media = signal<ProductMediaDto[]>([]);
+  private readonly mediaAltDraftText = signal("");
+  private pendingMediaFile: File | null = null;
 
   protected readonly hasToken = this.tokens.hasToken;
 
@@ -471,6 +477,7 @@ export class ProductsPage {
       this.categoryDraft.set(detail.category_id ?? "");
       this.enabledDraft.set(detail.enabled);
       this.variantDrafts.set(detail.variants.map((variant) => this.draftFromVariant(variant)));
+      this.media.set((await this.mediaApi.list(token, id)).items);
       this.editing.set(true);
     } catch (err) {
       this.errorText.set(formatApiError(err, "Failed to load product."));
@@ -738,5 +745,169 @@ export class ProductsPage {
       currency: variant.price.currency,
       stockText: String(variant.stock_quantity),
     };
+  }
+
+  protected get isEditingExisting(): boolean {
+    return this.editing() && !!this.editingProductId();
+  }
+
+  protected get mediaIds(): string[] {
+    return this.media().map((item) => item.id);
+  }
+
+  protected get hasMedia(): boolean {
+    return this.media().length > 0;
+  }
+
+  protected get emptyMedia(): boolean {
+    return this.media().length === 0;
+  }
+
+  protected get mediaAltDraft(): string {
+    return this.mediaAltDraftText();
+  }
+
+  private mediaById(id: string): ProductMediaDto | undefined {
+    return this.media().find((item) => item.id === id);
+  }
+
+  protected mediaSrc(id: string): string {
+    const item = this.mediaById(id);
+    return item ? this.mediaApi.imageSrc(item.url) : "";
+  }
+
+  protected mediaAlt(id: string): string {
+    return this.mediaById(id)?.alt_text ?? "";
+  }
+
+  protected mediaIsCover(id: string): boolean {
+    return this.mediaById(id)?.is_cover ?? false;
+  }
+
+  protected onMediaFileChange(ev: Event): void {
+    const input = ev.target as HTMLInputElement | null;
+    this.pendingMediaFile = input?.files?.[0] ?? null;
+  }
+
+  protected onMediaAltInput(ev: Event): void {
+    this.mediaAltDraftText.set((ev.target as HTMLInputElement | null)?.value ?? "");
+  }
+
+  private async reloadMedia(token: string, productId: string): Promise<void> {
+    this.media.set((await this.mediaApi.list(token, productId)).items);
+  }
+
+  protected async uploadMedia(): Promise<void> {
+    const token = this.tokens.token();
+    const productId = this.editingProductId();
+    const file = this.pendingMediaFile;
+    if (!token || !productId) {
+      return;
+    }
+    if (!file) {
+      this.errorText.set("Choose an image file to upload.");
+      return;
+    }
+    this.isBusy.set(true);
+    this.errorText.set(null);
+    try {
+      await this.mediaApi.upload(token, productId, file, this.mediaAltDraftText());
+      await this.reloadMedia(token, productId);
+      this.pendingMediaFile = null;
+      this.mediaAltDraftText.set("");
+      this.noticeText.set("Image uploaded.");
+    } catch (err) {
+      this.errorText.set(formatApiError(err, "Failed to upload image."));
+    } finally {
+      this.isBusy.set(false);
+    }
+  }
+
+  protected async onMediaAltChange(id: string, ev: Event): Promise<void> {
+    const token = this.tokens.token();
+    const productId = this.editingProductId();
+    if (!token || !productId) {
+      return;
+    }
+    const alt = ((ev.target as HTMLInputElement | null)?.value ?? "").trim();
+    this.isBusy.set(true);
+    this.errorText.set(null);
+    try {
+      await this.mediaApi.patch(token, productId, id, { alt_text: alt ? alt : null });
+      await this.reloadMedia(token, productId);
+    } catch (err) {
+      this.errorText.set(formatApiError(err, "Failed to update image."));
+    } finally {
+      this.isBusy.set(false);
+    }
+  }
+
+  protected async setMediaCover(id: string): Promise<void> {
+    const token = this.tokens.token();
+    const productId = this.editingProductId();
+    if (!token || !productId) {
+      return;
+    }
+    this.isBusy.set(true);
+    this.errorText.set(null);
+    try {
+      await this.mediaApi.patch(token, productId, id, { is_cover: true });
+      await this.reloadMedia(token, productId);
+    } catch (err) {
+      this.errorText.set(formatApiError(err, "Failed to update image."));
+    } finally {
+      this.isBusy.set(false);
+    }
+  }
+
+  protected moveMediaUp(id: string): Promise<void> {
+    return this.moveMedia(id, -1);
+  }
+
+  protected moveMediaDown(id: string): Promise<void> {
+    return this.moveMedia(id, 1);
+  }
+
+  protected async moveMedia(id: string, delta: number): Promise<void> {
+    const token = this.tokens.token();
+    const productId = this.editingProductId();
+    if (!token || !productId) {
+      return;
+    }
+    const ids = this.mediaIds;
+    const index = ids.indexOf(id);
+    const target = index + delta;
+    if (index < 0 || target < 0 || target >= ids.length) {
+      return;
+    }
+    [ids[index], ids[target]] = [ids[target], ids[index]];
+    this.isBusy.set(true);
+    this.errorText.set(null);
+    try {
+      this.media.set((await this.mediaApi.reorder(token, productId, ids)).items);
+    } catch (err) {
+      this.errorText.set(formatApiError(err, "Failed to reorder images."));
+    } finally {
+      this.isBusy.set(false);
+    }
+  }
+
+  protected async deleteMedia(id: string): Promise<void> {
+    const token = this.tokens.token();
+    const productId = this.editingProductId();
+    if (!token || !productId) {
+      return;
+    }
+    this.isBusy.set(true);
+    this.errorText.set(null);
+    try {
+      await this.mediaApi.delete(token, productId, id);
+      await this.reloadMedia(token, productId);
+      this.noticeText.set("Image deleted.");
+    } catch (err) {
+      this.errorText.set(formatApiError(err, "Failed to delete image."));
+    } finally {
+      this.isBusy.set(false);
+    }
   }
 }

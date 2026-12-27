@@ -52,6 +52,332 @@
         }
       }
     },
+    "/v1/admin/products/{id}/media": {
+      "get": {
+        "tags": [
+          "admin-media"
+        ],
+        "summary": "`GET …/products/{id}/media` `OpenAPI` path.",
+        "operationId": "list_admin_product_media",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Product id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Product images",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductMediaListResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid admin bearer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Product not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "admin_bearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "admin-media"
+        ],
+        "summary": "`POST …/products/{id}/media` `OpenAPI` path.",
+        "operationId": "upload_admin_product_media",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Product id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "Fields: file (JPEG, PNG, WebP, or GIF, max 5 MiB), alt_text, is_cover",
+          "content": {
+            "multipart/form-data": {}
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Image stored",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductMediaResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid admin bearer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Product not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid upload",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "admin_bearer": []
+          }
+        ]
+      },
+      "patch": {
+        "tags": [
+          "admin-media"
+        ],
+        "summary": "`PATCH …/products/{id}/media` `OpenAPI` path.",
+        "operationId": "reorder_admin_product_media",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Product id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReorderProductMediaRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Images in the new order",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductMediaListResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid admin bearer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "ids is not a permutation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "admin_bearer": []
+          }
+        ]
+      }
+    },
+    "/v1/admin/products/{id}/media/{media_id}": {
+      "delete": {
+        "tags": [
+          "admin-media"
+        ],
+        "summary": "`DELETE …/products/{id}/media/{media_id}` `OpenAPI` path.",
+        "operationId": "delete_admin_product_media",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Product id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "media_id",
+            "in": "path",
+            "description": "Media id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Image deleted"
+          },
+          "401": {
+            "description": "Missing or invalid admin bearer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Image not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "admin_bearer": []
+          }
+        ]
+      },
+      "patch": {
+        "tags": [
+          "admin-media"
+        ],
+        "summary": "`PATCH …/products/{id}/media/{media_id}` `OpenAPI` path.",
+        "operationId": "patch_admin_product_media",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Product id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "media_id",
+            "in": "path",
+            "description": "Media id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PatchProductMediaRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Updated image",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductMediaResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid admin bearer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Image not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "admin_bearer": []
+          }
+        ]
+      }
+    },
     "/v1/ai/tools": {
       "get": {
         "tags": [
@@ -546,6 +872,44 @@
         }
       }
     },
+    "/v1/media/{id}": {
+      "get": {
+        "tags": [
+          "media"
+        ],
+        "summary": "`GET /v1/media/{id}` `OpenAPI` path.",
+        "operationId": "get_media",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Media id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Image bytes",
+            "content": {
+              "image/*": {}
+            }
+          },
+          "404": {
+            "description": "Image not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/products": {
       "get": {
         "tags": [
@@ -655,6 +1019,48 @@
           },
           "404": {
             "description": "Unknown id",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/products/{id}/media": {
+      "get": {
+        "tags": [
+          "media"
+        ],
+        "summary": "`GET /v1/products/{id}/media` `OpenAPI` path.",
+        "operationId": "list_product_media",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Product id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Product images",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductMediaListResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Product not found",
             "content": {
               "application/json": {
                 "schema": {
@@ -3359,6 +3765,26 @@
           "status": "shipped"
         }
       },
+      "PatchProductMediaRequest": {
+        "type": "object",
+        "description": "JSON body for `PATCH …/products/{id}/media/{media_id}`.",
+        "properties": {
+          "alt_text": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "New alt text; `null` clears it; absent leaves it unchanged."
+          },
+          "is_cover": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "`true` makes this image the cover."
+          }
+        }
+      },
       "ProductDetailResponse": {
         "type": "object",
         "description": "Product detail including purchasable variants.",
@@ -3392,6 +3818,13 @@
             "type": "string",
             "description": "Stable identifier."
           },
+          "images": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProductMediaResponse"
+            },
+            "description": "Product images ordered by position (cover flagged with `is_cover`)."
+          },
           "name": {
             "type": "string",
             "description": "Display name."
@@ -3422,6 +3855,75 @@
               "$ref": "#/components/schemas/ProductResponse"
             },
             "description": "Page of products."
+          }
+        }
+      },
+      "ProductMediaListResponse": {
+        "type": "object",
+        "description": "List payload for product media routes.",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProductMediaResponse"
+            },
+            "description": "Images ordered by position."
+          }
+        }
+      },
+      "ProductMediaResponse": {
+        "type": "object",
+        "description": "Image metadata returned by media routes.",
+        "required": [
+          "id",
+          "product_id",
+          "url",
+          "mime_type",
+          "byte_size",
+          "position",
+          "is_cover"
+        ],
+        "properties": {
+          "alt_text": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Optional alternative text."
+          },
+          "byte_size": {
+            "type": "integer",
+            "format": "int64",
+            "description": "File size in bytes."
+          },
+          "id": {
+            "type": "string",
+            "description": "Stable identifier."
+          },
+          "is_cover": {
+            "type": "boolean",
+            "description": "Whether this image is the product cover."
+          },
+          "mime_type": {
+            "type": "string",
+            "description": "Detected image MIME type."
+          },
+          "position": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Display order (ascending)."
+          },
+          "product_id": {
+            "type": "string",
+            "description": "Owning product id."
+          },
+          "url": {
+            "type": "string",
+            "description": "Public URL path of the image bytes (relative to the API root).",
+            "example": "/v1/media/33333333-3333-3333-3333-333333333331"
           }
         }
       },
@@ -3458,6 +3960,13 @@
             "type": "string",
             "description": "Stable identifier.",
             "example": "22222222-2222-2222-2222-222222222221"
+          },
+          "images": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProductMediaResponse"
+            },
+            "description": "Product images ordered by position (cover flagged with `is_cover`)."
           },
           "name": {
             "type": "string",
@@ -3517,6 +4026,22 @@
             "type": "integer",
             "format": "int32",
             "description": "Available stock quantity."
+          }
+        }
+      },
+      "ReorderProductMediaRequest": {
+        "type": "object",
+        "description": "JSON body for `PATCH …/products/{id}/media` (reorder).",
+        "required": [
+          "ids"
+        ],
+        "properties": {
+          "ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Every image id of the product, in the desired display order."
           }
         }
       },
@@ -3898,6 +4423,14 @@
     }
   },
   "tags": [
+    {
+      "name": "media",
+      "description": "Public product images"
+    },
+    {
+      "name": "admin-media",
+      "description": "Operator product image upload, ordering, and deletion"
+    },
     {
       "name": "health",
       "description": "Process liveness"

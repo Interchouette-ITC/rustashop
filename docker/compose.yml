@@ -53,6 +53,9 @@ services:
       DATABASE_URL: postgres://rustashop:rustashop@postgres:5432/rustashop
       RUSTASHOP_BIND: 0.0.0.0:8080
       RUSTASHOP_ROOT: /app
+      RUSTASHOP_MEDIA_DIR: /app/var/media
+    volumes:
+      - rustashop_media:/app/var/media
       # Durable sandbox jobs (API must be built with messenger-redis):
       # RUSTASHOP_MESSENGER_REDIS_URL: redis://redis:6379/0
       # RUSTASHOP_MESSENGER_REDIS_LIST: rustashop:sandbox:jobs
@@ -66,3 +69,4 @@ services:
 
 volumes:
   rustashop_pgdata:
+  rustashop_media:

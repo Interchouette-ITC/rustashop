@@ -8,6 +8,7 @@ pub mod commerce_order;
 pub mod customer;
 pub mod order_line;
 pub mod product;
+pub mod product_media;
 pub mod product_variant;
 
 pub mod prelude {

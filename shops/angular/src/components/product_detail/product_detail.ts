@@ -3,6 +3,7 @@ import { ActivatedRoute } from '@angular/router';
 
 import { CartStore, CatalogStore, formatApiError } from '@rustashop/shop-core';
 import { MoneyPipe, productMonogram, productVisualClass } from '@rustashop/shop-shared';
+import { mediaUrl } from '../../app/api/media-url';
 import {
   template as productDetailTpl,
   styles as productDetailStyles,
@@ -54,6 +55,67 @@ export class ProductDetailPage implements OnInit {
 
   protected get productDescription(): string {
     return this.catalog.product()?.description ?? '';
+  }
+
+  private readonly selectedImageId = signal('');
+
+  private get images() {
+    return this.catalog.product()?.images ?? [];
+  }
+
+  private imageById(id: string) {
+    return this.images.find((image) => image.id === id);
+  }
+
+  private get currentImage() {
+    const images = this.images;
+    return (
+      images.find((image) => image.id === this.selectedImageId()) ??
+      images.find((image) => image.is_cover) ??
+      images[0]
+    );
+  }
+
+  protected get hasImages(): boolean {
+    return this.images.length > 0;
+  }
+
+  protected get hasMultipleImages(): boolean {
+    return this.images.length > 1;
+  }
+
+  protected get imageIds(): string[] {
+    return this.images.map((image) => image.id);
+  }
+
+  protected get selectedImageSrc(): string {
+    const image = this.currentImage;
+    return image ? mediaUrl(image.url) : '';
+  }
+
+  protected get selectedImageAlt(): string {
+    return this.currentImage?.alt_text || this.productName;
+  }
+
+  protected imageSrc(id: string): string {
+    const image = this.imageById(id);
+    return image ? mediaUrl(image.url) : '';
+  }
+
+  protected imageAlt(id: string): string {
+    return this.imageById(id)?.alt_text || this.productName;
+  }
+
+  protected imageSelected(id: string): boolean {
+    return this.currentImage?.id === id;
+  }
+
+  protected imageThumbClass(id: string): string {
+    return this.imageSelected(id) ? 'detail__thumb detail__thumb--active' : 'detail__thumb';
+  }
+
+  protected selectImage(id: string): void {
+    this.selectedImageId.set(id);
   }
 
   protected get productMonogram(): string {

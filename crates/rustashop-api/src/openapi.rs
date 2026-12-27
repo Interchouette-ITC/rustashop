@@ -42,6 +42,13 @@ impl Modify for AdminSecurityAddon {
         crate::products::get_product,
         crate::categories::list_categories,
         crate::categories::list_category_products,
+        crate::media::list_product_media,
+        crate::media::get_media,
+        crate::media::list_admin_product_media,
+        crate::media::upload_admin_product_media,
+        crate::media::reorder_admin_product_media,
+        crate::media::patch_admin_product_media,
+        crate::media::delete_admin_product_media,
         crate::carts::create_cart,
         crate::carts::get_cart,
         crate::carts::add_cart_line,
@@ -79,6 +86,10 @@ impl Modify for AdminSecurityAddon {
         openapi_json
     ),
     components(schemas(
+        crate::media::ProductMediaResponse,
+        crate::media::ProductMediaListResponse,
+        crate::media::PatchProductMediaRequest,
+        crate::media::ReorderProductMediaRequest,
         HealthResponse,
         ProductResponse,
         ProductDetailResponse,
@@ -127,6 +138,8 @@ impl Modify for AdminSecurityAddon {
         ErrorBody
     )),
     tags(
+        (name = "media", description = "Public product images"),
+        (name = "admin-media", description = "Operator product image upload, ordering, and deletion"),
         (name = "health", description = "Process liveness"),
         (name = "openapi", description = "Published OpenAPI document"),
         (name = "products", description = "Storefront catalog"),

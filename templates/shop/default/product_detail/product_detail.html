@@ -43,15 +43,31 @@
 
   <div class="detail__grid">
     <div class="detail__gallery">
+      @if (hasImages) {
+      <div class="detail__photo">
+        <img class="detail__image" [src]="selectedImageSrc" [alt]="selectedImageAlt" />
+      </div>
+      @if (hasMultipleImages) {
+      <div class="detail__thumbs" aria-label="Product images">
+        @for (image_id of imageIds; track image_id) {
+        <button
+          type="button"
+          [attr.class]="imageThumbClass(image_id)"
+          [attr.aria-label]="imageAlt(image_id)"
+          [attr.aria-pressed]="imageSelected(image_id)"
+          (click)="selectImage(image_id)"
+        >
+          <img class="detail__thumb-image" [src]="imageSrc(image_id)" alt="" loading="lazy" />
+        </button>
+        }
+      </div>
+      }
+      } @else {
       <div [attr.class]="productVisualClass">
         <span class="detail__glyph">{{ productMonogram }}</span>
-        <span class="detail__photo-slot">Product image slot</span>
+        <span class="detail__photo-slot">No product image yet</span>
       </div>
-      <div class="detail__thumbs" aria-hidden="true">
-        <div class="detail__thumb detail__thumb--active">01</div>
-        <div class="detail__thumb">02</div>
-        <div class="detail__thumb">03</div>
-      </div>
+      }
     </div>
 
     <div class="detail__panel">

@@ -190,6 +190,49 @@
       }
     </div>
 
+    @if (isEditingExisting) {
+    <section class="rs-products__media" aria-labelledby="product-media-heading">
+      <h3 id="product-media-heading" class="rs-products__variants-title">Images</h3>
+      <div class="rs-products__media-upload">
+        <label class="rs-products__field">
+          <span class="rs-products__label">Image file (JPEG, PNG, WebP, GIF, max 5 MiB)</span>
+          <input id="rs-media-file" type="file" class="admin__input" accept="image/jpeg,image/png,image/webp,image/gif" (change)="onMediaFileChange($event)" [disabled]="busy" />
+        </label>
+        <label class="rs-products__field">
+          <span class="rs-products__label">Alt text</span>
+          <input type="text" class="admin__input" [value]="mediaAltDraft" (input)="onMediaAltInput($event)" [disabled]="busy" />
+        </label>
+        <button type="button" class="admin__btn admin__btn--primary" (click)="uploadMedia()" [disabled]="busy">Upload image</button>
+      </div>
+      @if (emptyMedia) {
+      <p class="rs-products__muted">No images yet.</p>
+      }
+      @if (hasMedia) {
+      <ul class="rs-products__media-list">
+        @for (media_id of mediaIds; track media_id) {
+        <li class="rs-products__media-item">
+          <img class="rs-products__media-thumb" [src]="mediaSrc(media_id)" [alt]="mediaAlt(media_id)" loading="lazy" />
+          <label class="rs-products__field">
+            <span class="rs-products__label">Alt text</span>
+            <input type="text" class="admin__input" [value]="mediaAlt(media_id)" (change)="onMediaAltChange(media_id, $event)" [disabled]="busy" />
+          </label>
+          <span class="rs-products__row-actions">
+            @if (mediaIsCover(media_id)) {
+            <span class="rs-badge rs-badge--success">Cover</span>
+            } @else {
+            <button type="button" class="admin__btn admin__btn--muted" (click)="setMediaCover(media_id)" [disabled]="busy">Set cover</button>
+            }
+            <button type="button" class="admin__btn admin__btn--muted" (click)="moveMediaUp(media_id)" [disabled]="busy" aria-label="Move image earlier">Up</button>
+            <button type="button" class="admin__btn admin__btn--muted" (click)="moveMediaDown(media_id)" [disabled]="busy" aria-label="Move image later">Down</button>
+            <button type="button" class="admin__btn admin__btn--muted rs-products__btn-danger" (click)="deleteMedia(media_id)" [disabled]="busy">Delete image</button>
+          </span>
+        </li>
+        }
+      </ul>
+      }
+    </section>
+    }
+
     <div class="rs-products__editor-footer">
       <button type="button" class="admin__btn admin__btn--primary" (click)="saveProduct()" [disabled]="busy">
         Save product

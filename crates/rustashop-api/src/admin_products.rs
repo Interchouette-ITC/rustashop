@@ -617,8 +617,13 @@ pub async fn list_admin_products_response(
     match catalog.list_all_products(page_request(query)).await {
         Ok(products) => json_response(
             200,
-            &ProductListResponse {
-                items: products.into_iter().map(ProductResponse::from).collect(),
+            &{
+                let mut items: Vec<ProductResponse> =
+                    products.into_iter().map(ProductResponse::from).collect();
+                if let Err(error) = crate::products::attach_list_images(catalog, &mut items).await {
+                    return catalog_persist_error_response(&error);
+                }
+                ProductListResponse { items }
             },
         ),
         Err(error) => catalog_persist_error_response(&error),
@@ -645,7 +650,19 @@ pub async fn get_admin_product_response(
         Err(error) => return catalog_persist_error_response(&error),
     };
     match catalog.list_variants_for_product(&product.id).await {
-        Ok(variants) => json_response(200, &ProductDetailResponse::from_parts(product, variants)),
+        Ok(variants) => {
+            let mut detail = ProductDetailResponse::from_parts(product, variants);
+            match catalog.list_product_media(product_id).await {
+                Ok(images) => {
+                    detail.images = images
+                        .into_iter()
+                        .map(crate::media::ProductMediaResponse::from)
+                        .collect();
+                }
+                Err(error) => return catalog_persist_error_response(&error),
+            }
+            json_response(200, &detail)
+        }
         Err(error) => catalog_persist_error_response(&error),
     }
 }

@@ -227,9 +227,13 @@
     @for (id of productIds; track id) {
     <article class="catalog-card">
       <a [attr.href]="detailHref(id)" class="catalog-card__media" tabindex="-1" aria-hidden="true">
+        @if (productImageSrc(id)) {
+        <img class="catalog-card__image" [src]="productImageSrc(id)" [alt]="productImageAlt(id)" loading="lazy" />
+        } @else {
         <div [attr.class]="productVisualClass(id)">
           <span class="rs-visual__glyph">{{ productMonogram(id) }}</span>
         </div>
+        }
       </a>
       <div class="catalog-card__body">
         <div class="catalog-card__slug rs-mono">{{ productSlug(id) }}</div>

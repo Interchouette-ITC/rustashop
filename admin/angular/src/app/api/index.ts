@@ -12,6 +12,8 @@ export type {
 } from './admin-providers.api';
 export { AdminOrdersApi } from './admin-orders.api';
 export { AdminProductsApi } from './admin-products.api';
+export { AdminMediaApi } from './admin-media.api';
+export type { ProductMediaDto, ProductMediaListDto } from './admin-media.api';
 export { AdminSandboxApi } from './admin-sandbox.api';
 export type {
   CommitSandboxJobDto,

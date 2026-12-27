@@ -1,6 +1,7 @@
 //! `SeaORM` persistence: entities and migrations mirroring the `SQLx` schema.
 
 pub mod cart;
+pub mod media;
 pub mod catalog;
 pub mod checkout;
 pub mod entities;

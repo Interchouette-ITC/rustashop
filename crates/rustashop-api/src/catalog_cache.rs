@@ -181,6 +181,7 @@ mod tests {
                 name: "Hoodie".into(),
                 description: None,
                 enabled: true,
+                images: Vec::new(),
                 variants: Vec::new(),
             },
         );
