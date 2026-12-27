@@ -61,5 +61,11 @@
 <a href=#61 id=61 data-nosnippet>61</a>    <span class="doccomment">/// Creating a product requires at least one purchasable variant.
 <a href=#62 id=62 data-nosnippet>62</a>    </span><span class="attr">#[error(<span class="string">"product must have at least one variant"</span>)]
 <a href=#63 id=63 data-nosnippet>63</a>    </span>MissingVariants,
-<a href=#64 id=64 data-nosnippet>64</a>}
+<a href=#64 id=64 data-nosnippet>64</a>    <span class="doccomment">/// Category name is empty or whitespace-only.
+<a href=#65 id=65 data-nosnippet>65</a>    </span><span class="attr">#[error(<span class="string">"category name must not be empty"</span>)]
+<a href=#66 id=66 data-nosnippet>66</a>    </span>InvalidCategoryName,
+<a href=#67 id=67 data-nosnippet>67</a>    <span class="doccomment">/// Category slug input produced an empty URL slug after normalization.
+<a href=#68 id=68 data-nosnippet>68</a>    </span><span class="attr">#[error(<span class="string">"invalid category slug `{0}` (empty after normalization)"</span>)]
+<a href=#69 id=69 data-nosnippet>69</a>    </span>InvalidCategorySlug(String),
+<a href=#70 id=70 data-nosnippet>70</a>}
 </code></pre></div></section></main></body></html>
